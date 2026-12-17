@@ -1,0 +1,24 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": [],
+    "paths": {
+      "@hitchapps/sdk": ["./src/widget/index.ts"],
+      "@hitchapps/sdk/react": ["./src/react/index.ts"],
+      "@hitchapps/sdk/server": ["./src/server/index.ts"]
+    }
+  },
+  "include": [
+    "src/core/**/*.ts",
+    "src/widget/**/*.ts",
+    "src/widget/**/*.tsx",
+    "src/react/**/*.ts",
+    "src/react/**/*.tsx",
+    "test/types/**/*.ts",
+    "test/templates/**/*.test.tsx",
+    "test/widget-host.ts",
+    "test/widget-setup.ts"
+  ]
+}

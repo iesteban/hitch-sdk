@@ -1,0 +1,2 @@
+# The published build (pnpm run build); only the packed tarball holds it (ADR 0037).
+dist/

@@ -1,0 +1,23 @@
+{
+  "name": "game",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "hitch dev",
+    "build": "hitch build",
+    "deploy": "hitch deploy",
+    "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.widget.json"
+  },
+  "dependencies": {
+    "@hitchapps/sdk": "0.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "miniflare": "5.20261208.1",
+    "typescript": "6.0.3"
+  }
+}

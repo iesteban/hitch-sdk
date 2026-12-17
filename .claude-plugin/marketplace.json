@@ -1,0 +1,12 @@
+{
+  "name": "hitch",
+  "description": "Agent Skills that teach a coding agent how to build MCP Apps on Hitch.",
+  "owner": { "name": "Hitch" },
+  "plugins": [
+    {
+      "name": "hitch",
+      "source": "./skills",
+      "description": "Agent Skills for building MCP Apps on Hitch with @hitchapps/sdk."
+    }
+  ]
+}

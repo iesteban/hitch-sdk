@@ -1,0 +1,114 @@
+{
+  "name": "@hitchapps/sdk",
+  "version": "0.0.0",
+  "description": "SDK for Hitch apps: server (/server) and widget (root, /react) entry points mirroring @modelcontextprotocol/ext-apps.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iesteban/hitch-sdk.git"
+  },
+  "homepage": "https://github.com/iesteban/hitch-sdk#readme",
+  "bugs": "https://github.com/iesteban/hitch-sdk/issues",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.16.1",
+  "bin": {
+    "hitch": "./bin/hitch.mjs"
+  },
+  "exports": {
+    ".": "./src/widget/index.ts",
+    "./server": "./src/server/index.ts",
+    "./contract": "./src/server/contract.ts",
+    "./contract/api": "./src/server/contract-api.ts",
+    "./react": "./src/react/index.ts",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "templates",
+    "!templates/**/node_modules",
+    "LICENSE",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "bin": {
+      "hitch": "./dist/cli/hitch.js"
+    },
+    "exports": {
+      ".": {
+        "types": "./dist/widget/index.d.ts",
+        "default": "./dist/widget/index.js"
+      },
+      "./server": {
+        "types": "./dist/server/index.d.ts",
+        "default": "./dist/server/index.js"
+      },
+      "./contract": {
+        "types": "./dist/server/contract.d.ts",
+        "default": "./dist/server/contract.js"
+      },
+      "./contract/api": {
+        "types": "./dist/server/contract-api.d.ts",
+        "default": "./dist/server/contract-api.js"
+      },
+      "./react": {
+        "types": "./dist/react/index.d.ts",
+        "default": "./dist/react/index.js"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsdown",
+    "prepublishOnly": "node -e \"console.error('Publish the tarball pnpm pack makes (ADR 0037).'); process.exit(1)\"",
+    "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.widget.json && tsc -p tsconfig.cli.json && tsc -p tsconfig.build.json && tsc -p tsconfig.package-tests.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/core": "2.4.0",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/server": "2.4.0",
+    "esbuild": "0.28.2",
+    "vite": "8.3.5",
+    "vite-plugin-singlefile": "2.3.4",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "miniflare": "^5.20261208.1",
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "miniflare": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.6.0",
+    "@cloudflare/workers-types": "5.20261104.1",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "happy-dom": "21.0.4",
+    "miniflare": "5.20261208.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tsdown": "0.23.8",
+    "typescript": "6.0.3",
+    "vitest": "5.0.5",
+    "wrangler": "4.158.0",
+    "yaml": "2.9.1"
+  }
+}

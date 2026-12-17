@@ -1,0 +1,6 @@
+{
+  "name": "hello",
+  "entry": "src/server.ts",
+  "secrets": ["GREETING_SECRET"],
+  "auth": "hitch"
+}
