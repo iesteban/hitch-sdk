@@ -11,7 +11,12 @@ import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WidgetProvider } from "../../src/react/index";
 import { Quiz, Root } from "../../templates/quiz/widgets/quiz";
-import { createTestHost, type TestHost } from "../widget-host";
+import {
+  createTestHost,
+  nextMacrotask,
+  type TestHost,
+  trackUnhandledRejections,
+} from "../widget-host";
 
 const QUESTIONS = [
   { id: "q1", prompt: "What is the capital of Germany?", choices: ["Berlin", "Madrid", "Paris"] },
@@ -47,6 +52,8 @@ interface Scenario {
   displayModes: string[];
   /** Every ui/update-model-context the host received. */
   modelContexts: { content?: { type: string; text?: string }[]; structuredContent?: unknown }[];
+  /** The params of every ui/message the host received (T12). */
+  messages: unknown[];
   /** Resolves the display-mode request the host is holding, when `holdDisplayMode` was set. */
   release(): void;
   /** Settles the answer_question call the host is holding, when `holdAnswer` was set. */
@@ -66,6 +73,11 @@ async function mount(
     delayAnswers?: boolean;
     sendResult?: boolean;
     modes?: McpUiDisplayMode[];
+    /**
+     * T12: the host declares `message` and answers each ui/message: accepted ({}), isError, a JSON-RPC
+     * error, or never (silent). Without it the host declares no `message`.
+     */
+    ask?: "accepted" | "isError" | "error" | "silent";
   } = {},
 ) {
   const state: QuizState = { score: 0, answered: 0, answers: {}, version: 0 };
@@ -74,7 +86,9 @@ async function mount(
   const snapshot = () => ({ ...state, answers: { ...state.answers }, total: QUESTIONS.length });
   let settleAnswer: (outcome: "saved" | "failed") => void = () => {};
   const delayed: (() => void)[] = [];
+  const messages: unknown[] = [];
   const host = await createTestHost({
+    ...(options.ask ? { capabilities: { serverTools: {}, message: { text: {} } } } : {}),
     hostContext: {
       displayMode: "inline",
       availableDisplayModes: options.modes ?? ["inline", "fullscreen"],
@@ -122,6 +136,23 @@ async function mount(
     return {};
   };
 
+  if (options.ask) {
+    const ask = options.ask;
+    host.bridge.onmessage = async (params) => {
+      messages.push(params);
+      if (ask === "isError") {
+        return { isError: true };
+      }
+      if (ask === "error") {
+        throw new Error("the host refused the message");
+      }
+      if (ask === "silent") {
+        return new Promise<never>(() => {});
+      }
+      return {};
+    };
+  }
+
   let release: () => void = () => {};
   const grant = host.bridge.onrequestdisplaymode;
   host.bridge.onrequestdisplaymode = async (params, extra) => {
@@ -156,6 +187,7 @@ async function mount(
     state,
     displayModes,
     modelContexts,
+    messages,
     release: () => release(),
     settleAnswer: (outcome) => settleAnswer(outcome),
     releaseAnswer: (index) => delayed[index]?.(),
@@ -470,5 +502,277 @@ describe("the quiz card (S7)", () => {
     // happy-dom computes no cascade, so the rules themselves are what can be checked.
     expect(css).toContain('[data-theme="dark"]');
     expect(css).not.toContain("prefers-color-scheme");
+  });
+
+  describe("the Ask about this question button (T12, S7, S10)", () => {
+    const ASK = "Ask about this question";
+    const FIRST_MESSAGE = {
+      role: "user",
+      content: [
+        {
+          type: "text",
+          text: 'Help me think through this quiz question without telling me the answer: "What is the capital of Germany?" Choices: Berlin / Madrid / Paris.',
+        },
+      ],
+    };
+    const acceptedText = (prompt: string) =>
+      `The chat took your question about "${prompt}". You may need to allow it or send it from your message box.`;
+    const NOT_ACCEPTED = "The chat didn't accept your question. You can try again in a moment.";
+    const UNCONFIRMED = "Your question couldn't be confirmed. Check the chat before you ask again.";
+
+    const askButtons = () => screen.queryAllByRole("button", { name: ASK });
+    const ready = () =>
+      waitFor(() => expect(screen.getByText(QUESTIONS[0]?.prompt as string)).toBeDefined());
+
+    it("each question has an Ask about this question button when the host supports messages, and none when it doesn't", async () => {
+      await mount({ ask: "accepted" });
+      await ready();
+
+      const buttons = askButtons();
+      expect(buttons).toHaveLength(QUESTIONS.length);
+      buttons.forEach((button, i) => {
+        const question = QUESTIONS[i];
+        expect(button.tagName).toBe("BUTTON");
+        expect(button.getAttribute("type")).toBe("button");
+        expect(button.textContent).toBe(ASK);
+        // After the question's choices, never among them, and described by the question's heading.
+        const section = button.closest("section");
+        expect(section?.querySelector("ul")?.contains(button)).toBe(false);
+        const describedBy = button.getAttribute("aria-describedby") as string;
+        expect(describedBy).toBe(`q-${question?.id}`);
+        expect(document.getElementById(describedBy)?.textContent).toBe(question?.prompt);
+      });
+
+      cleanup();
+      await mount();
+      await ready();
+      expect(askButtons()).toHaveLength(0);
+    });
+
+    it("Ask about this question sends one user message from its click, naming the question and its choices and no answer, and nothing is sent on start or by a poll", async () => {
+      const scenario = await mount({ ask: "accepted" });
+      await ready();
+      await advance(20_000);
+      expect(scenario.messages).toEqual([]);
+
+      await act(async () => {
+        fireEvent.click(askButtons()[0] as HTMLElement);
+      });
+      await advance(50);
+
+      expect(scenario.messages).toEqual([FIRST_MESSAGE]);
+      expect(JSON.stringify(scenario.messages)).not.toContain("Berlin / Madrid / Paris. Berlin");
+
+      // A later poll sends nothing more.
+      await advance(20_000);
+      expect(scenario.messages).toHaveLength(1);
+    });
+
+    it("an accepted message is announced in the status region without moving focus, and the button stays enabled", async () => {
+      await mount({ ask: "accepted" });
+      await ready();
+      const status = screen.getByRole("status");
+      const button = askButtons()[0] as HTMLButtonElement;
+      button.focus();
+
+      fireEvent.click(button);
+      expect(screen.getByRole("status").textContent).toContain("Asking the chat…");
+
+      await waitFor(() =>
+        expect(screen.getByRole("status").textContent).toContain(
+          acceptedText(QUESTIONS[0]?.prompt as string),
+        ),
+      );
+      expect(screen.getByRole("status")).toBe(status);
+      expect(document.activeElement).toBe(button);
+      expect(button.disabled).toBe(false);
+      expect(button.getAttribute("aria-disabled")).not.toBe("true");
+    });
+
+    it("an Ask outcome shows beside the score, never instead of it", async () => {
+      await mount({ ask: "accepted" });
+      await ready();
+      await act(async () => {
+        fireEvent.click(choice("Berlin"));
+      });
+      await advance(0);
+      await pollUntil("Score 1 of 2.");
+
+      await act(async () => {
+        fireEvent.click(askButtons()[0] as HTMLElement);
+      });
+      await advance(50);
+
+      await waitFor(() =>
+        expect(screen.getByRole("status").textContent).toContain(
+          acceptedText(QUESTIONS[0]?.prompt as string),
+        ),
+      );
+      expect(screen.getByRole("status").textContent).toContain("Score 1 of 2.");
+    });
+
+    it("an isError result says the chat didn't accept the question, and the button stays enabled", async () => {
+      await mount({ ask: "isError" });
+      await ready();
+      const button = askButtons()[0] as HTMLButtonElement;
+      button.focus();
+
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      await advance(50);
+
+      await waitFor(() => expect(screen.getByRole("status").textContent).toContain(NOT_ACCEPTED));
+      expect(screen.getByRole("status").textContent).not.toContain("The chat took your question");
+      expect(button.disabled).toBe(false);
+      expect(button.getAttribute("aria-disabled")).not.toBe("true");
+      expect(document.activeElement).toBe(button);
+    });
+
+    it("a rejected request, a host error or a timeout, says the question couldn't be confirmed, never that it wasn't sent", async () => {
+      const tracker = trackUnhandledRejections();
+      try {
+        for (const ask of ["error", "silent"] as const) {
+          cleanup();
+          await mount({ ask });
+          await ready();
+          const button = askButtons()[0] as HTMLButtonElement;
+
+          await act(async () => {
+            fireEvent.click(button);
+          });
+          await advance(120_001);
+
+          await waitFor(() =>
+            expect(screen.getByRole("status").textContent).toContain(UNCONFIRMED),
+          );
+          const text = screen.getByRole("status").textContent ?? "";
+          expect(text).not.toMatch(/wasn't sent|not sent/i);
+          expect(button.disabled).toBe(false);
+        }
+        await nextMacrotask();
+        expect(tracker.reasons).toEqual([]);
+      } finally {
+        tracker.stop();
+      }
+    });
+
+    it("the Ask waits 120 s, not the SDK's 60 s default, before saying it couldn't be confirmed", async () => {
+      await mount({ ask: "silent" });
+      await ready();
+
+      await act(async () => {
+        fireEvent.click(askButtons()[0] as HTMLElement);
+      });
+      await advance(60_001);
+
+      const text = screen.getByRole("status").textContent ?? "";
+      expect(text).toContain("Asking the chat…");
+      expect(text).not.toContain("couldn't be confirmed");
+      expect(text).not.toContain("The chat took your question");
+      expect(text).not.toContain("didn't accept");
+
+      await advance(120_000 - 60_001);
+      await waitFor(() => expect(screen.getByRole("status").textContent).toContain(UNCONFIRMED));
+    });
+
+    it("an Ask after a failed answer is announced", async () => {
+      const scenario = await mount({ ask: "accepted", holdAnswer: true });
+      await ready();
+      await act(async () => {
+        fireEvent.click(choice("Madrid"));
+      });
+      await advance(50);
+      await act(async () => {
+        scenario.settleAnswer("failed");
+      });
+      await advance(50);
+      await waitFor(() =>
+        expect(screen.getByRole("status").textContent).toContain("That answer wasn't saved"),
+      );
+
+      fireEvent.click(askButtons()[0] as HTMLElement);
+      expect(screen.getByRole("status").textContent).toContain("Asking the chat…");
+      await waitFor(() =>
+        expect(screen.getByRole("status").textContent).toContain(
+          acceptedText(QUESTIONS[0]?.prompt as string),
+        ),
+      );
+      expect(screen.getByRole("status").textContent).not.toContain("That answer wasn't saved");
+    });
+
+    it("an older Ask that settles late never replaces a newer Ask's status, and each click sends its own message", async () => {
+      const scenario = await mount({ ask: "accepted" });
+      await ready();
+      const received: unknown[] = [];
+      const rejectors: ((reason: Error) => void)[] = [];
+      scenario.host.bridge.onmessage = async (params) => {
+        received.push(params);
+        if (received.length === 1) {
+          return new Promise<never>((_resolve, reject) => {
+            rejectors.push(reject);
+          });
+        }
+        return {};
+      };
+
+      await act(async () => {
+        fireEvent.click(askButtons()[0] as HTMLElement);
+      });
+      await advance(50);
+      await act(async () => {
+        fireEvent.click(askButtons()[1] as HTMLElement);
+      });
+      await advance(50);
+      const second = acceptedText(QUESTIONS[1]?.prompt as string);
+      await waitFor(() => expect(screen.getByRole("status").textContent).toContain(second));
+
+      await act(async () => {
+        rejectors[0]?.(new Error("the host gave up"));
+      });
+      await advance(50);
+
+      expect(received).toHaveLength(2);
+      expect(screen.getByRole("status").textContent).toContain(second);
+      expect(screen.getByRole("status").textContent).not.toContain("couldn't be confirmed");
+    });
+
+    it("the button stays enabled while its request is pending", async () => {
+      await mount({ ask: "silent" });
+      await ready();
+      const button = askButtons()[0] as HTMLButtonElement;
+
+      await act(async () => {
+        fireEvent.click(button);
+      });
+      await advance(50);
+
+      expect(screen.getByRole("status").textContent).toContain("Asking the chat…");
+      expect(button.disabled).toBe(false);
+      expect(button.getAttribute("aria-disabled")).not.toBe("true");
+    });
+
+    it("an answer after an Ask shows the answer's own outcome, without the Ask text", async () => {
+      await mount({ ask: "accepted" });
+      await ready();
+      await act(async () => {
+        fireEvent.click(askButtons()[0] as HTMLElement);
+      });
+      await advance(50);
+      await waitFor(() =>
+        expect(screen.getByRole("status").textContent).toContain(
+          acceptedText(QUESTIONS[0]?.prompt as string),
+        ),
+      );
+
+      await act(async () => {
+        fireEvent.click(choice("Berlin"));
+      });
+      await advance(50);
+
+      await waitFor(() =>
+        expect(screen.getByRole("status").textContent).toBe("Correct. Score 1 of 2."),
+      );
+    });
   });
 });

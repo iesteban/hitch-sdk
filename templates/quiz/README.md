@@ -10,6 +10,8 @@ A Hitch app made with `hitch init`. It teaches the pattern the `hitch-app` skill
 
 The answer key lives in `src/index.ts` and never leaves the server, so the model can't read them from `structuredContent`.
 
+The card's **Ask about this question** button asks the host to add a user message about that question (`useSendMessage`). It shows only when the host supports messages, and the message never holds the answer; ChatGPT sends it, and Claude asks the user first or puts it in the message box, unless the user already allowed the app's messages.
+
 ```sh
 npm install
 npm run dev                   # http://127.0.0.1:8787/mcp, for a local inspector

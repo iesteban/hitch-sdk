@@ -2,6 +2,7 @@ import {
   useCallTool,
   useDisplayMode,
   useModelContext,
+  useSendMessage,
   useToolResult,
   WidgetProvider,
 } from "@hitchapps/sdk/react";
@@ -12,6 +13,8 @@ import type { answerQuestion, getQuizState, startQuiz } from "../src/index";
 
 // Every poll is a real tool call. The score changes only when this user answers, so poll rarely.
 const POLL_MS = 15_000;
+// The host may ask the user before it takes a message, so allow longer than the SDK's 60 s default.
+const ASK_TIMEOUT_MS = 120_000;
 
 interface Summary {
   score: number;
@@ -54,6 +57,7 @@ html, body { background: transparent; margin: 0; }
 }
 .quiz button[aria-pressed="true"] { border-color: var(--q-ring); font-weight: 600; }
 .quiz button:focus-visible { outline: 3px solid var(--q-ring); outline-offset: 2px; }
+.quiz section > button { margin-top: 8px; }
 .quiz [role="status"] { margin-top: 16px; min-height: 1.5em; }
 `;
 
@@ -68,6 +72,7 @@ function Quiz() {
   const answering = useCallTool<typeof answerQuestion>("answer_question");
   const display = useDisplayMode();
   const modelContext = useModelContext();
+  const ask = useSendMessage();
 
   // The server's newest state: what is pressed and what the status says come from it.
   const [shown, setShown] = useState<Summary | null>(null);
@@ -76,8 +81,12 @@ function Quiz() {
   // What the last answer said, kept only while the state shown is that answer's.
   const [outcome, setOutcome] = useState<{ text: string; version: number } | null>(null);
   const [notice, setNotice] = useState("");
+  // What the last Ask said; shown beside the score, never instead of it.
+  const [asked, setAsked] = useState("");
   // The newest version the model was told about: responses can arrive out of order.
   const told = useRef(-1);
+  // The newest Ask: an older one that settles late must not replace its status.
+  const lastAsk = useRef(0);
 
   useEffect(() => {
     if (live.data) {
@@ -86,8 +95,44 @@ function Quiz() {
     }
   }, [live.data]);
 
+  async function askAbout(question: { prompt: string; choices: string[] }) {
+    const mine = ++lastAsk.current;
+    setNotice("");
+    setAsked("Asking the chat… ");
+    try {
+      // Only from the click, once per click, and never with an answer: the card has none.
+      const result = await ask.call(
+        {
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text: `Help me think through this quiz question without telling me the answer: "${question.prompt}" Choices: ${question.choices.join(" / ")}.`,
+            },
+          ],
+        },
+        { timeout: ASK_TIMEOUT_MS },
+      );
+      if (mine !== lastAsk.current) {
+        return;
+      }
+      setAsked(
+        result.isError
+          ? "The chat didn't accept your question. You can try again in a moment. "
+          : // The host took the request; it may still ask the user before it sends it.
+            `The chat took your question about "${question.prompt}". You may need to allow it or send it from your message box. `,
+      );
+    } catch {
+      if (mine !== lastAsk.current) {
+        return;
+      }
+      setAsked("Your question couldn't be confirmed. Check the chat before you ask again. ");
+    }
+  }
+
   async function choose(questionId: string, choice: string) {
     setNotice("");
+    setAsked("");
     setPending((before) => ({ ...before, [questionId]: choice }));
     const result = await answering.call({ questionId, choice });
     setPending(({ [questionId]: _settled, ...rest }) => rest);
@@ -129,7 +174,9 @@ function Quiz() {
     status = notice;
   } else if (shown) {
     const said = outcome?.version === shown.version ? `${outcome.text} ` : "";
-    status = `${said}Score ${shown.score} of ${shown.total}.`;
+    status = `${asked || said}Score ${shown.score} of ${shown.total}.`;
+  } else {
+    status = asked;
   }
 
   return (
@@ -166,6 +213,15 @@ function Quiz() {
               </li>
             ))}
           </ul>
+          {ask.supported ? (
+            <button
+              type="button"
+              aria-describedby={`q-${question.id}`}
+              onClick={() => void askAbout(question)}
+            >
+              Ask about this question
+            </button>
+          ) : null}
         </section>
       ))}
       {/* One live region: a poll or an answer changes its text in place and never moves focus. */}
