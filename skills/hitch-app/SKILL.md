@@ -21,7 +21,7 @@ npx @hitchapps/sdk@next init my-quiz --template quiz
 
 The template is one of `quiz`, `game` or `form`. `.` works only inside a folder that is completely empty (not even `.git` or an agent instructions file), which your working folder rarely is: create a new folder instead.
 
-Pick the template closest to the request: `quiz` keeps each user's progress, `game` keeps a leaderboard shared by every user, and `form` takes input through a tool only the app can call (`["app"]`). The folder's name becomes the app's name. Then run `npm install` in the new folder, and run every later command from that folder, as an npm script (`npm run dev`, `npm run deploy`) or as `npx --no-install hitch <command>`. Without `--no-install`, npx fetches the unrelated npm package `hitch` whenever the project's own bin is missing (a wrong folder, a failed install); never run `hitch` through npx without it.
+Pick the template closest to the request: `quiz` keeps each user's progress, `game` keeps a leaderboard shared by every user and opens out of the chat without a click (for a card that stays in the chat, remove the `preferredDisplayMode` option from its `app.widget` in `src/index.ts`), and `form` takes input through a tool only the app can call (`["app"]`). The folder's name becomes the app's name. Then run `npm install` in the new folder, and run every later command from that folder, as an npm script (`npm run dev`, `npm run deploy`) or as `npx --no-install hitch <command>`. Without `--no-install`, npx fetches the unrelated npm package `hitch` whenever the project's own bin is missing (a wrong folder, a failed install); never run `hitch` through npx without it.
 
 ## Project layout
 

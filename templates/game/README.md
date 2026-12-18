@@ -10,7 +10,7 @@ A Hitch app made with `hitch init`. The server picks a secret number from 1 to 1
 | `get_board` | the card only (`visibility: ["app"]`) | The user's guesses, which the card polls. |
 | `get_leaderboard` | the card only (`visibility: ["app"]`) | The shared leaderboard, which the card polls. |
 
-The secret number lives in the user's store (`ctx.user.store`) and never leaves the server, so the model can't read it from `structuredContent`. The model can play too: `make_guess` and `new_game` are open to it, and the card shows what it did. The leaderboard keeps the top 10 in `ctx.app.store`; each user's own best is in their store.
+The secret number lives in the user's store (`ctx.user.store`) and never leaves the server, so the model can't read it from `structuredContent`. The model can play too: `make_guess` and `new_game` are open to it, and the card shows what it did. The leaderboard keeps the top 10 in `ctx.app.store`; each user's own best is in their store. `app.widget` sets `preferredDisplayMode: "fullscreen"`, an MCP Apps draft field, not in the 2026-01-26 specification. The option writes two keys: `_meta.ui`, which Claude reads today to open the card in its side panel, and `openai/ui`, which ChatGPT reads to open it full screen, when they can. The card's Maximize/Restore button still works where a host ignores the hint; remove the option for a card that stays in the chat.
 
 ```sh
 npm install

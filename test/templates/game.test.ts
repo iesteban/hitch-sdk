@@ -631,14 +631,18 @@ describe("the game template's server (S7)", () => {
     expect(playTool?.description).toContain("new_game");
   });
 
-  it("the widget never asks a host to open it out of the chat: no preferredDisplayMode on the read item", async () => {
+  it("the game widget hints fullscreen: Claude's and ChatGPT's keys on the read content item, neither on the list entry", async () => {
     const { client } = await connect();
 
     const { contents } = await client.readResource({ uri: "ui://game/game" });
+    const { resources } = await client.listResources();
 
-    const meta = contents[0]?._meta as Record<string, unknown> | undefined;
-    expect(JSON.stringify(meta ?? {})).not.toContain("preferredDisplayMode");
-    expect(meta?.["openai/ui"]).toBeUndefined();
+    expect(contents[0]?._meta).toEqual({
+      ui: { prefersBorder: false, preferredDisplayMode: "fullscreen" },
+      "openai/ui": { preferredDisplayMode: "fullscreen" },
+    });
+    const entry = resources.find((r) => r.uri === "ui://game/game");
+    expect(entry?._meta).toEqual({ ui: { prefersBorder: false } });
   });
 
   it("without ctx.user, play, make_guess, new_game and get_board throw the same configuration error", async () => {

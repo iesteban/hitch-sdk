@@ -78,6 +78,7 @@ async function mount(
     holdNewGame?: boolean;
     sendResult?: boolean;
     modes?: McpUiDisplayMode[];
+    displayMode?: McpUiDisplayMode;
   } = {},
 ) {
   const scenario = {
@@ -90,7 +91,7 @@ async function mount(
   let settleNewGame: (version: number) => void = () => {};
   const host = await createTestHost({
     hostContext: {
-      displayMode: "inline",
+      displayMode: options.displayMode ?? "inline",
       availableDisplayModes: options.modes ?? ["inline", "fullscreen"],
     },
     callTool: (params) => {
@@ -649,6 +650,42 @@ describe("the game card (S7)", () => {
     await advance(50);
     expect(scenario.displayModes).toEqual(["fullscreen", "inline"]);
     await waitFor(() => expect(screen.getByRole("button", { name: "Maximize" })).toBeDefined());
+  });
+
+  it("opened full screen by the host, the card shows Restore, requests no display mode, and Restore requests inline", async () => {
+    const scenario = await mount({ displayMode: "fullscreen" });
+    await ready();
+    await advance(5000);
+
+    expect(screen.getByRole("button", { name: "Restore" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Maximize" })).toBeNull();
+    expect(scenario.displayModes).toEqual([]);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    });
+    await advance(50);
+
+    expect(scenario.displayModes).toEqual(["inline"]);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Maximize" })).toBeDefined());
+  });
+
+  it("the host moves the card to fullscreen after start: Maximize becomes Restore with no request", async () => {
+    const scenario = await mount();
+    await ready();
+    expect(screen.getByRole("button", { name: "Maximize" })).toBeDefined();
+
+    await act(async () => {
+      scenario.host.setHostContext({
+        displayMode: "fullscreen",
+        availableDisplayModes: ["inline", "fullscreen"],
+      });
+    });
+    await advance(50);
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Restore" })).toBeDefined());
+    expect(screen.queryByRole("button", { name: "Maximize" })).toBeNull();
+    expect(scenario.displayModes).toEqual([]);
   });
 
   it("the Maximize button keeps focus and stays enabled while its request is pending (L76)", async () => {

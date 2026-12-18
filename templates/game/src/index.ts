@@ -75,7 +75,14 @@ function freshGame(before: Game | undefined): Game {
 }
 
 // The card is the only thing that opens a widget.
-app.widget("game", { entry: "widgets/game.tsx", prefersBorder: false });
+// `preferredDisplayMode` is an MCP Apps draft field, not in the 2026-01-26 spec. The option writes
+// `_meta.ui`, which Claude reads today, and `openai/ui`, which ChatGPT reads. The card's
+// Maximize/Restore button still works where a host ignores it. Remove the option to stay in the chat.
+app.widget("game", {
+  entry: "widgets/game.tsx",
+  prefersBorder: false,
+  preferredDisplayMode: "fullscreen",
+});
 
 // 1. The ONE tool with a widget: opens the card.
 export const play = app.tool(
