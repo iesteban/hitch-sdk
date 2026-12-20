@@ -205,11 +205,17 @@ function toError(cause: unknown): Error {
 export function createWidget(options: WidgetOptions): Widget {
   const capabilities: McpUiAppCapabilities = {};
   if (options.displayModes) {
+    // Deprecated in the draft in favor of the resource's _meta.ui.availableDisplayModes, but sent on
+    // purpose: a view whose resource sets the list SHOULD declare the same list here (ADR 0049).
     capabilities.availableDisplayModes = options.displayModes;
   }
   // autoResize is passed explicitly, so size reporting stays on whatever ext-apps' default becomes.
+  // webMcpBridge (ext-apps 2.1+) is explicit for the same reason: tools the page registers on
+  // document.modelContext are served to the host over tools/list and tools/call, and connect()
+  // declares the tools capability only when the page has some (ADR 0049).
   const app = new App({ name: options.name, version: options.version ?? "0.0.0" }, capabilities, {
     autoResize: true,
+    webMcpBridge: true,
   });
   const applyHostStyles = options.applyHostStyles ?? true;
   const listeners = new Set<() => void>();

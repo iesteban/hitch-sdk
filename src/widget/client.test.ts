@@ -139,6 +139,18 @@ describe("createWidget connected to a host", () => {
     ]);
   });
 
+  it("ui/initialize declares only the widget's display modes: the WebMCP bridge adds no tools capability for a widget without WebMCP tools", async () => {
+    const host = await createTestHost();
+    const widget = createWidget({ name: "lesson", displayModes: ["inline", "fullscreen"] });
+
+    await widget.connect(host.transport);
+    await host.initialized;
+
+    expect(host.bridge.getAppCapabilities()).toEqual({
+      availableDisplayModes: ["inline", "fullscreen"],
+    });
+  });
+
   it("connect sets up size-changed notifications (autoResize on)", async () => {
     const setup = vi.spyOn(App.prototype, "setupSizeChangedNotifications");
     const host = await createTestHost();

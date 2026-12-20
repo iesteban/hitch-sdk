@@ -15,12 +15,9 @@ import type { WidgetDefinition } from "./tool";
 type ResourceUi = NonNullable<NonNullable<McpUiAppResourceConfig["_meta"]>["ui"]>;
 type ResourceCsp = NonNullable<ResourceUi["csp"]>;
 
-/** `_meta.ui` of the read content item: ext-apps' McpUiResourceMeta plus Claude's preferredDisplayMode, which the spec and ext-apps don't define (ADR 0041). */
-type ReadUi = ResourceUi & { preferredDisplayMode?: "fullscreen" };
-
 /** The read content item's `_meta` (ADR 0041). */
 type ReadMeta = {
-  ui: ReadUi;
+  ui: ResourceUi;
   /** ChatGPT's key (ADR 0041). No availableDisplayModes: omitted, ChatGPT assumes every mode it supports. */
   "openai/ui"?: { preferredDisplayMode: "fullscreen" };
 };
