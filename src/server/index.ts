@@ -4,6 +4,7 @@
 // Specification: docs/sdk-design.md.
 
 import { z } from "zod";
+import { DISPLAY_MODE_VALUES } from "../core/display-modes";
 import type { ExecutionContextLike, JsonObject, ToolHandle } from "../core/types";
 import { checkAppName, isWidgetName, WIDGET_NAME_MESSAGES } from "./contract";
 import {
@@ -110,16 +111,45 @@ export function createApp(options: AppOptions): App {
     widget(name, definition) {
       if (!isWidgetName(name))
         throw new Error(WIDGET_NAME_MESSAGES.invalid(name, `in app "${options.name}"`));
+      const modes: unknown = definition.displayModes;
+      if (
+        modes !== undefined &&
+        !(
+          Array.isArray(modes) &&
+          modes.length > 0 &&
+          new Set(modes).size === modes.length &&
+          modes.every((mode) => DISPLAY_MODE_VALUES.includes(mode))
+        )
+      ) {
+        throw new Error(
+          `Widget "${name}" in app "${options.name}": displayModes must be a non-empty list of distinct modes, each "inline", "fullscreen" or "pip", not ${JSON.stringify(modes)}.`,
+        );
+      }
       const preferred: unknown = definition.preferredDisplayMode;
       if (preferred !== undefined && preferred !== "fullscreen") {
         throw new Error(
           `Widget "${name}" in app "${options.name}": preferredDisplayMode must be "fullscreen" or left out, not ${JSON.stringify(preferred)}.`,
         );
       }
+      if (
+        definition.preferredDisplayMode !== undefined &&
+        definition.displayModes !== undefined &&
+        !definition.displayModes.includes(definition.preferredDisplayMode)
+      ) {
+        throw new Error(
+          `Widget "${name}" in app "${options.name}": preferredDisplayMode is ${JSON.stringify(definition.preferredDisplayMode)} but displayModes is ${JSON.stringify(definition.displayModes)}. Add it to displayModes or remove preferredDisplayMode.`,
+        );
+      }
       if (widgets.has(name)) {
         throw new Error(`Widget "${name}" is already registered in app "${options.name}".`);
       }
-      widgets.set(name, definition);
+      // The served list is a snapshot: the developer's array may change after registration.
+      widgets.set(
+        name,
+        definition.displayModes === undefined
+          ? definition
+          : { ...definition, displayModes: [...definition.displayModes] },
+      );
     },
 
     fetch(request, env, executionContext) {

@@ -56,6 +56,7 @@ const PINNED_FILES = [
   "dist/cli/secret.js",
   "dist/cli/skills.js",
   "dist/cli/widgets.js",
+  "dist/core/display-modes.js",
   "dist/core/types.d.ts",
   "dist/react/actions.d.ts",
   "dist/react/actions.js",

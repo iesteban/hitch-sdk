@@ -63,6 +63,7 @@ interface Ui {
   prefersBorder?: boolean;
   domain?: string;
   preferredDisplayMode?: string;
+  availableDisplayModes?: string[];
 }
 const uiOf = (meta: unknown) => (meta as { ui?: Ui } | undefined)?.ui;
 
@@ -240,6 +241,121 @@ describe("S4 widget resources", () => {
       expect(item?._meta).toEqual({ ui: declared });
       expect(entry?._meta).toEqual({ ui: declared });
     });
+  });
+});
+
+describe("displayModes (S2, S3)", () => {
+  const declared: Partial<WidgetDefinition> = {
+    csp: { connectDomains: ["https://api.example.com"] },
+    permissions: { camera: {} },
+    prefersBorder: true,
+  };
+
+  async function readAndList(app: App) {
+    const client = await connect(app);
+    const [item] = await read(client, "lesson");
+    const { resources } = await client.listResources();
+    const entry = resources.find((r) => r.uri === "ui://lingo/lesson");
+    return { item, entry };
+  }
+
+  it('displayModes puts the list in _meta.ui.availableDisplayModes and _meta["openai/ui"].availableDisplayModes on the read content item, and neither on the list entry', async () => {
+    const { item, entry } = await readAndList(
+      widgetApp({ displayModes: ["inline", "fullscreen"] }),
+    );
+
+    expect(item?._meta?.ui).toEqual({ availableDisplayModes: ["inline", "fullscreen"] });
+    expect(item?._meta?.["openai/ui"]).toEqual({ availableDisplayModes: ["inline", "fullscreen"] });
+    expect(entry?._meta).not.toHaveProperty("openai/ui");
+    expect(uiOf(entry?._meta)).not.toHaveProperty("availableDisplayModes");
+  });
+
+  it("displayModes with preferredDisplayMode writes both fields in both keys, keeping csp, permissions and prefersBorder", async () => {
+    const { item, entry } = await readAndList(
+      widgetApp({
+        ...declared,
+        displayModes: ["inline", "fullscreen"],
+        preferredDisplayMode: "fullscreen",
+      }),
+    );
+
+    expect(item?._meta?.ui).toEqual({
+      ...declared,
+      availableDisplayModes: ["inline", "fullscreen"],
+      preferredDisplayMode: "fullscreen",
+    });
+    expect(item?._meta?.["openai/ui"]).toEqual({
+      availableDisplayModes: ["inline", "fullscreen"],
+      preferredDisplayMode: "fullscreen",
+    });
+    expect(entry?._meta).toEqual({ ui: declared });
+  });
+
+  it("pip stays in _meta.ui.availableDisplayModes and is left out of openai/ui's list, and openai/ui is absent when only pip is declared", async () => {
+    const both = await readAndList(widgetApp({ displayModes: ["inline", "pip", "fullscreen"] }));
+    expect(uiOf(both.item?._meta)).toEqual({
+      availableDisplayModes: ["inline", "pip", "fullscreen"],
+    });
+    expect(both.item?._meta?.["openai/ui"]).toEqual({
+      availableDisplayModes: ["inline", "fullscreen"],
+    });
+
+    const onlyPip = await readAndList(widgetApp({ displayModes: ["pip"] }));
+    expect(uiOf(onlyPip.item?._meta)).toEqual({ availableDisplayModes: ["pip"] });
+    expect(onlyPip.item?._meta).not.toHaveProperty("openai/ui");
+  });
+
+  it("preferredDisplayMode without displayModes writes no list in either key (S3)", async () => {
+    const { item, entry } = await readAndList(widgetApp({ preferredDisplayMode: "fullscreen" }));
+
+    expect(item?._meta?.ui).toEqual({ preferredDisplayMode: "fullscreen" });
+    expect(item?._meta?.["openai/ui"]).toEqual({ preferredDisplayMode: "fullscreen" });
+    expect(uiOf(item?._meta)).not.toHaveProperty("availableDisplayModes");
+    expect(item?._meta?.["openai/ui"]).not.toHaveProperty("availableDisplayModes");
+    expect(entry?._meta).not.toHaveProperty("openai/ui");
+  });
+
+  it("app.widget throws for displayModes that is empty, holds an unknown mode or repeats one, naming the widget, the app and the value", () => {
+    const values: unknown[] = [[], ["inline", "sideways"], ["inline", "inline"], "inline"];
+    for (const value of values) {
+      const app = createApp({ name: "lingo" });
+      const definition = {
+        entry: "widgets/lesson.tsx",
+        displayModes: value,
+      } as unknown as WidgetDefinition;
+
+      expect(() => app.widget("lesson", definition)).toThrow(
+        `Widget "lesson" in app "lingo": displayModes must be a non-empty list of distinct modes, each "inline", "fullscreen" or "pip", not ${JSON.stringify(value)}.`,
+      );
+    }
+  });
+
+  it("app.widget throws when preferredDisplayMode is not in displayModes, naming both (S3)", () => {
+    const app = createApp({ name: "lingo" });
+
+    expect(() =>
+      app.widget("lesson", {
+        entry: "widgets/lesson.tsx",
+        displayModes: ["inline", "pip"],
+        preferredDisplayMode: "fullscreen",
+      }),
+    ).toThrow(
+      'Widget "lesson" in app "lingo": preferredDisplayMode is "fullscreen" but displayModes is ["inline","pip"]. Add it to displayModes or remove preferredDisplayMode.',
+    );
+  });
+
+  it("the list written is a copy: changing the developer's array after app.widget changes nothing served", async () => {
+    const modes: ("inline" | "fullscreen" | "pip")[] = ["inline", "fullscreen"];
+    const app = createApp({ name: "lingo" });
+    app.widget("lesson", { entry: "widgets/lesson.tsx", displayModes: modes });
+    app.widget("card", { entry: "widgets/card.tsx" });
+    modes.push("pip");
+    modes[0] = "pip";
+
+    const { item } = await readAndList(app);
+
+    expect(uiOf(item?._meta)).toEqual({ availableDisplayModes: ["inline", "fullscreen"] });
+    expect(item?._meta?.["openai/ui"]).toEqual({ availableDisplayModes: ["inline", "fullscreen"] });
   });
 });
 

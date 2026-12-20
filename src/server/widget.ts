@@ -18,8 +18,13 @@ type ResourceCsp = NonNullable<ResourceUi["csp"]>;
 /** The read content item's `_meta` (ADR 0041). */
 type ReadMeta = {
   ui: ResourceUi;
-  /** ChatGPT's key (ADR 0041). No availableDisplayModes: omitted, ChatGPT assumes every mode it supports. */
-  "openai/ui"?: { preferredDisplayMode: "fullscreen" };
+  "openai/ui"?: OpenAiUi;
+};
+
+/** ChatGPT's key (ADR 0041): its MCP extensions type both fields "inline" | "fullscreen". No official package types it. */
+type OpenAiUi = {
+  availableDisplayModes?: ("inline" | "fullscreen")[];
+  preferredDisplayMode?: "fullscreen";
 };
 
 /** A widget that passed the checks, ready to register on a per-request server. */
@@ -56,11 +61,23 @@ function resourceUi(definition: WidgetDefinition): ResourceUi {
   };
 }
 
-/** `{ ui }` without the option; with it, `ui.preferredDisplayMode` and `"openai/ui"` added. */
+/** Adds the display-mode fields to `ui` and ChatGPT's key, as copies; ChatGPT's list leaves "pip" out. */
 function readMeta(definition: WidgetDefinition, ui: ResourceUi): ReadMeta {
-  if (definition.preferredDisplayMode === undefined) return { ui };
-  const preferredDisplayMode = definition.preferredDisplayMode;
-  return { ui: { ...ui, preferredDisplayMode }, "openai/ui": { preferredDisplayMode } };
+  const { displayModes, preferredDisplayMode } = definition;
+  const openAi: OpenAiUi = {};
+  if (displayModes !== undefined) {
+    const inChatGpt = displayModes.filter((mode) => mode !== "pip");
+    if (inChatGpt.length > 0) openAi.availableDisplayModes = inChatGpt;
+  }
+  if (preferredDisplayMode !== undefined) openAi.preferredDisplayMode = preferredDisplayMode;
+  const withModes: ResourceUi = {
+    ...ui,
+    ...(displayModes !== undefined && { availableDisplayModes: [...displayModes] }),
+    ...(preferredDisplayMode !== undefined && { preferredDisplayMode }),
+  };
+  return Object.keys(openAi).length > 0
+    ? { ui: withModes, "openai/ui": openAi }
+    : { ui: withModes };
 }
 
 function configError(message: string): WidgetChecks {

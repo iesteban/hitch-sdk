@@ -1,6 +1,7 @@
 // Tool types shared by the registry (index.ts) and the transport (transport.ts); a separate file
 // so neither imports the other.
 
+import type { McpUiDisplayMode } from "@modelcontextprotocol/ext-apps";
 import type { ToolAnnotations } from "@modelcontextprotocol/server";
 import type { z } from "zod";
 import type { JsonObject, ToolResult, ToolVisibility } from "../core/types";
@@ -27,14 +28,22 @@ export interface WidgetDefinition {
   /** Maps to _meta.ui.prefersBorder. */
   prefersBorder?: boolean;
   /**
-   * Host hint, outside the MCP Apps specification: open this widget out of the chat when a tool opens it, with no click.
-   * Written on the resources/read content item only, as two host-specific keys:
-   * - `_meta.ui.preferredDisplayMode`, read by Claude: it opens the side panel, once, when it can. Claude says the
-   *   key's place can change.
-   * - `_meta["openai/ui"].preferredDisplayMode`, read by ChatGPT: it opens full screen.
-   * No other host documents either key. If the widget declares `displayModes` (on `WidgetProvider` or
-   * `createWidget`), the list must include "fullscreen"; left out, hosts treat the widget as supporting both modes.
-   * Without this option the widget opens inline, and a button the widget renders can request "fullscreen" on a click.
+   * The display modes this widget supports, from the MCP Apps draft. Written on the resources/read content item as
+   * `_meta.ui.availableDisplayModes` and as ChatGPT's `_meta["openai/ui"].availableDisplayModes` (which takes
+   * "inline" and "fullscreen" only), so hosts know them before they show the widget. ChatGPT shows full screen a
+   * widget that lists both "inline" and "fullscreen" and sets no `preferredDisplayMode`, so a widget that should stay
+   * in the chat in both hosts sets neither option here (a `displayModes` prop on `WidgetProvider` still narrows what
+   * it requests). A host that offers none of the listed modes still shows the widget in its default mode, usually
+   * "inline". Left out, no list is written, and the widget declares what its `WidgetProvider` or `createWidget`
+   * `displayModes` say, if anything.
+   */
+  displayModes?: readonly McpUiDisplayMode[];
+  /**
+   * The display mode this widget prefers when a host first shows it: a hint from the MCP Apps draft, which hosts may
+   * ignore. Written on the resources/read content item as `_meta.ui.preferredDisplayMode`, which Claude reads (it
+   * opens its side panel, once, when it can), and as ChatGPT's `_meta["openai/ui"].preferredDisplayMode` (it opens
+   * full screen). With `displayModes` set, the list must include it. Without it the host chooses how to show the
+   * widget, and a button the widget renders can request "fullscreen" on a click.
    */
   preferredDisplayMode?: "fullscreen";
 }

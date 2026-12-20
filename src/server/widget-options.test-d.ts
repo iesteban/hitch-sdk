@@ -30,4 +30,18 @@ describe("app.widget options", () => {
     const bad: McpUiResourceMeta = { preferredDisplayMode: "sideways" };
     void bad;
   });
+
+  it("app.widget takes displayModes of inline, fullscreen and pip, an as const list included, and refuses other strings", () => {
+    app.widget("c", { entry: "widgets/c.tsx", displayModes: ["inline", "fullscreen", "pip"] });
+    const modes = ["inline", "fullscreen"] as const;
+    app.widget("d", {
+      entry: "widgets/d.tsx",
+      displayModes: modes,
+      preferredDisplayMode: "fullscreen",
+    });
+    // @ts-expect-error a mode outside the draft's three is refused
+    app.widget("e", { entry: "widgets/e.tsx", displayModes: ["inline", "sideways"] });
+    // @ts-expect-error the option is a list, not one mode
+    app.widget("f", { entry: "widgets/f.tsx", displayModes: "inline" });
+  });
 });
