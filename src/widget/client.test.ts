@@ -4,6 +4,7 @@ import {
   createTestHost,
   nextMacrotask,
   recordActions,
+  serveDisplayModes,
   trackUnhandledRejections,
 } from "../../test/widget-host";
 import type { ToolHandle } from "../core/types";
@@ -35,6 +36,9 @@ function resetDocument(): void {
   root.removeAttribute("lang");
   root.removeAttribute("style");
   document.getElementById("__mcp-host-fonts")?.remove();
+  for (const element of document.querySelectorAll('meta[name="hitch-display-modes"]')) {
+    element.remove();
+  }
 }
 
 beforeEach(resetDocument);
@@ -149,6 +153,100 @@ describe("createWidget connected to a host", () => {
     expect(host.bridge.getAppCapabilities()).toEqual({
       availableDisplayModes: ["inline", "fullscreen"],
     });
+  });
+
+  it("connect declares the served page's display modes as availableDisplayModes when createWidget has none (S4)", async () => {
+    serveDisplayModes(["inline", "fullscreen"]);
+    const host = await createTestHost();
+    const widget = createWidget({ name: "lesson" });
+
+    await widget.connect(host.transport);
+    await host.initialized;
+
+    expect(host.bridge.getAppCapabilities()?.availableDisplayModes).toEqual([
+      "inline",
+      "fullscreen",
+    ]);
+  });
+
+  it("the served page's display modes narrow getAvailableDisplayModes and requestDisplayMode (S4)", async () => {
+    serveDisplayModes(["inline"]);
+    const host = await createTestHost({
+      hostContext: HOST_CONTEXT,
+      resourceUi: { availableDisplayModes: ["inline"] },
+    });
+    const requests = recordActions(host);
+    const widget = createWidget({ name: "lesson" });
+    await widget.connect(host.transport);
+    await host.initialized;
+
+    // The host offers fullscreen, but the served list holds only inline: available is the intersection.
+    await vi.waitFor(() => {
+      expect(widget.getAvailableDisplayModes()).toEqual(["inline"]);
+    });
+    await expect(widget.requestDisplayMode("fullscreen")).resolves.toBe("inline");
+    expect(requests.displayModes).toEqual([]);
+  });
+
+  it("the served list wins over createWidget's displayModes, with one warning naming both lists; the same modes in another order warn nothing (S4)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    serveDisplayModes(["inline", "fullscreen"]);
+
+    const host = await createTestHost();
+    const differing = createWidget({ name: "lesson", displayModes: ["inline"] });
+    await differing.connect(host.transport);
+    await host.initialized;
+
+    expect(host.bridge.getAppCapabilities()?.availableDisplayModes).toEqual([
+      "inline",
+      "fullscreen",
+    ]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      '@hitchapps/sdk: the widget "lesson" was given displayModes ["inline"], but its server declares ["inline","fullscreen"] in app.widget; it uses the server\'s list. Remove displayModes from WidgetProvider or createWidget, or make it match.',
+    );
+
+    warn.mockClear();
+    const reordered = await createTestHost();
+    const same = createWidget({ name: "lesson", displayModes: ["fullscreen", "inline"] });
+    await same.connect(reordered.transport);
+    await reordered.initialized;
+
+    expect(reordered.bridge.getAppCapabilities()?.availableDisplayModes).toEqual([
+      "inline",
+      "fullscreen",
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("the served list, not createWidget's displayModes, narrows getAvailableDisplayModes and requestDisplayMode (S4)", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    serveDisplayModes(["inline"]);
+    const host = await createTestHost({
+      hostContext: HOST_CONTEXT,
+      resourceUi: { availableDisplayModes: ["inline"] },
+    });
+    const requests = recordActions(host);
+    const widget = createWidget({ name: "lesson", displayModes: ["fullscreen"] });
+    await widget.connect(host.transport);
+    await host.initialized;
+
+    await vi.waitFor(() => {
+      expect(widget.getAvailableDisplayModes()).toEqual(["inline"]);
+    });
+    await expect(widget.requestDisplayMode("fullscreen")).resolves.toBe("inline");
+    expect(requests.displayModes).toEqual([]);
+  });
+
+  it("createWidget's displayModes with no served list warn nothing (S4)", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const host = await createTestHost();
+    const widget = createWidget({ name: "lesson", displayModes: ["inline"] });
+    await widget.connect(host.transport);
+    await host.initialized;
+
+    expect(host.bridge.getAppCapabilities()?.availableDisplayModes).toEqual(["inline"]);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("connect sets up size-changed notifications (autoResize on)", async () => {

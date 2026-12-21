@@ -13,6 +13,7 @@ import {
   type McpUiHostCapabilities,
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps";
+import { DISPLAY_MODES_META, parseDisplayModes } from "../core/display-modes";
 import type {
   InferToolData,
   InferToolInput,
@@ -46,10 +47,12 @@ export interface WidgetOptions {
   name: string;
   version?: string;
   /**
-   * Display modes this widget supports, declared to the host as availableDisplayModes. Left out, the
-   * widget declares none and the host decides which modes it offers.
+   * Display modes this widget supports, for a widget whose server doesn't declare them. When the page was served
+   * by `app.widget` with `displayModes`, that list is used instead, and a different list here logs a warning.
+   * The list is declared to the host as availableDisplayModes and narrows `getAvailableDisplayModes()`. Left out
+   * on both sides, the widget declares none and the host decides which modes it offers.
    */
-  displayModes?: McpUiDisplayMode[];
+  displayModes?: readonly McpUiDisplayMode[];
   /** Apply the host's theme, style variables, fonts and locale automatically. Default true. */
   applyHostStyles?: boolean;
 }
@@ -157,8 +160,9 @@ export interface Widget {
    */
   readonly actions: WidgetActions;
   /**
-   * The modes the host offers (its `availableDisplayModes`, in its order), narrowed to the widget's
-   * `displayModes` when it declared them. Empty before the handshake.
+   * The modes the host offers (its `availableDisplayModes`, in its order), narrowed to the widget's display modes
+   * (the list its server declares in `app.widget`, else the `displayModes` option) when it has them. Empty before
+   * the handshake.
    */
   getAvailableDisplayModes(): McpUiDisplayMode[];
   /** The host's safe-area insets in pixels; all zeros before the handshake. */
@@ -204,10 +208,18 @@ function toError(cause: unknown): Error {
 
 export function createWidget(options: WidgetOptions): Widget {
   const capabilities: McpUiAppCapabilities = {};
-  if (options.displayModes) {
+  // The list the server declared in app.widget travels in the served page; it wins over the option.
+  const served =
+    typeof document === "undefined"
+      ? undefined
+      : parseDisplayModes(
+          document.querySelector(`meta[name="${DISPLAY_MODES_META}"]`)?.getAttribute("content"),
+        );
+  const declared = served ?? options.displayModes;
+  if (declared) {
     // Deprecated in the draft in favor of the resource's _meta.ui.availableDisplayModes, but sent on
     // purpose: a view whose resource sets the list SHOULD declare the same list here (ADR 0049).
-    capabilities.availableDisplayModes = options.displayModes;
+    capabilities.availableDisplayModes = [...declared];
   }
   // autoResize is passed explicitly, so size reporting stays on whatever ext-apps' default becomes.
   // webMcpBridge (ext-apps 2.1+) is explicit for the same reason: tools the page registers on
@@ -302,8 +314,23 @@ export function createWidget(options: WidgetOptions): Widget {
     }
   }, CONNECT_GRACE_MS);
 
+  // Logged from connect(), which runs once, so createWidget has no side effect and the warning comes once.
+  function warnIfOptionDiffers(): void {
+    const option = options.displayModes;
+    if (!served || !option) return;
+    if (
+      option.every((mode) => served.includes(mode)) &&
+      served.every((mode) => option.includes(mode))
+    )
+      return;
+    console.warn(
+      `@hitchapps/sdk: the widget "${options.name}" was given displayModes ${JSON.stringify(option)}, but its server declares ${JSON.stringify(served)} in app.widget; it uses the server's list. Remove displayModes from WidgetProvider or createWidget, or make it match.`,
+    );
+  }
+
   async function doConnect(transport: Transport | undefined): Promise<void> {
     clearTimeout(grace);
+    warnIfOptionDiffers();
     if (graceExpired) {
       // Calls made after the grace wait on this handshake, not on the rejected gate.
       gate = newGate();
@@ -353,7 +380,6 @@ export function createWidget(options: WidgetOptions): Widget {
 
   function getAvailableDisplayModes(): McpUiDisplayMode[] {
     const offered = state.hostContext?.availableDisplayModes ?? [];
-    const declared = options.displayModes;
     return declared ? offered.filter((mode) => declared.includes(mode)) : [...offered];
   }
 

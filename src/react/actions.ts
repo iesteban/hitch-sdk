@@ -16,7 +16,7 @@ export interface Optional<F> {
 export interface UseDisplayMode {
   /** The host context's display mode, `"inline"` without one: it changes once the host moves the view. */
   mode: McpUiDisplayMode;
-  /** The modes the host offers, narrowed to the widget's `displayModes` when it declared them; empty before the handshake. */
+  /** The modes the host offers, narrowed to the widget's display modes (the list its server declares in `app.widget`, else the `displayModes` prop of `WidgetProvider`) when it has them; empty before the handshake. */
   available: McpUiDisplayMode[];
   /** Resolves with the mode the host returned, which can differ from the one requested (a refusal returns the current one). A list asks for the first mode the host offers. */
   request(mode: McpUiDisplayMode | readonly McpUiDisplayMode[]): Promise<McpUiDisplayMode>;

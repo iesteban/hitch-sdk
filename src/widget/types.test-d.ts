@@ -1,5 +1,6 @@
 // Type-level tests, checked by `pnpm typecheck` (tsc), not run by Vitest.
 import { describe, expectTypeOf, it } from "vitest";
+import type { WidgetProviderProps } from "../react/provider";
 import type {
   App,
   InferToolName,
@@ -13,6 +14,7 @@ import type {
   WidgetActionName,
   WidgetActions,
 } from "./index";
+import { createWidget } from "./index";
 
 type NextLesson = ToolHandle<{ language: string }, { level: number }, "next_lesson">;
 
@@ -133,5 +135,18 @@ describe("Widget host actions (T7e3)", () => {
   it("getAvailableDisplayModes returns the display modes", () => {
     expectTypeOf(widget.getAvailableDisplayModes).returns.toEqualTypeOf<McpUiDisplayMode[]>();
     expectTypeOf(widget.getAvailableDisplayModes).parameters.toEqualTypeOf<[]>();
+  });
+});
+
+describe("displayModes is a readonly list (S4)", () => {
+  it("createWidget and WidgetProvider take displayModes as a readonly list: an as const list fits both (app.widget's side: server/widget-options.test-d.ts)", () => {
+    const modes = ["inline", "fullscreen"] as const;
+
+    createWidget({ name: "lesson", displayModes: modes });
+    const props: WidgetProviderProps = { name: "lesson", displayModes: modes };
+
+    expectTypeOf(props.displayModes).toEqualTypeOf<readonly McpUiDisplayMode[] | undefined>();
+    // @ts-expect-error an unknown mode is still refused
+    createWidget({ name: "lesson", displayModes: ["sideways"] });
   });
 });

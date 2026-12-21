@@ -2,7 +2,12 @@ import type { McpUiDisplayMode, McpUiHostContext } from "@modelcontextprotocol/e
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { createTestHost, recordActions, type TestHost } from "../../test/widget-host";
+import {
+  createTestHost,
+  recordActions,
+  serveDisplayModes,
+  type TestHost,
+} from "../../test/widget-host";
 import {
   useDisplayMode,
   useDownloadFile,
@@ -22,6 +27,9 @@ const HOST_CONTEXT: McpUiHostContext = {
 
 afterEach(() => {
   cleanup();
+  for (const element of document.querySelectorAll('meta[name="hitch-display-modes"]')) {
+    element.remove();
+  }
   document.documentElement.removeAttribute("style");
 });
 
@@ -465,6 +473,31 @@ describe("useDisplayMode and the widget's declared displayModes (L66)", () => {
         createElement(DisplayCard, { answers }),
       ),
     );
+    await waitFor(() => {
+      expect(host.received).toContain("ui/notifications/initialized");
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("available").textContent).toBe("inline");
+    });
+
+    fireEvent.click(screen.getByText("go fullscreen"));
+
+    await waitFor(() => {
+      expect(answers).toEqual(["inline"]);
+    });
+    expect(requests.displayModes).toEqual([]);
+    expect(screen.getByTestId("mode").textContent).toBe("inline");
+  });
+
+  it("useDisplayMode().available follows the served page's display modes under a WidgetProvider without displayModes (S4)", async () => {
+    serveDisplayModes(["inline"]);
+    const host = await createTestHost({
+      hostContext: HOST_CONTEXT,
+      resourceUi: { availableDisplayModes: ["inline"] },
+    });
+    const requests = recordActions(host);
+    const answers: McpUiDisplayMode[] = [];
+    renderUnderHost(host, createElement(DisplayCard, { answers }));
     await waitFor(() => {
       expect(host.received).toContain("ui/notifications/initialized");
     });

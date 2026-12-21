@@ -357,6 +357,41 @@ describe("displayModes (S2, S3)", () => {
     expect(uiOf(item?._meta)).toEqual({ availableDisplayModes: ["inline", "fullscreen"] });
     expect(item?._meta?.["openai/ui"]).toEqual({ availableDisplayModes: ["inline", "fullscreen"] });
   });
+
+  it("the definition stored is a copy: keys added to the developer's object after app.widget are neither validated nor served", async () => {
+    const definition: { entry: string; displayModes?: string[] } = { entry: "widgets/lesson.tsx" };
+    const app = createApp({ name: "lingo" });
+    app.widget("lesson", definition as { entry: string });
+    app.widget("card", { entry: "widgets/card.tsx" });
+    definition.displayModes = ['x"><script>alert(1)</script>'];
+
+    const { item } = await readAndList(app);
+
+    expect(uiOf(item?._meta)).toEqual({});
+    expect(item?._meta?.["openai/ui"]).toBeUndefined();
+    expect((item as { text?: string } | undefined)?.text).toBe(assets.widgets.lesson.html);
+  });
+
+  it("a widget with displayModes is read with the hitch-display-modes element in its HTML; a widget without them is read byte for byte as the asset map holds it (S4)", async () => {
+    const client = await connect(widgetApp({ displayModes: ["inline", "fullscreen"] }));
+    const [lesson] = await read(client, "lesson");
+    const [card] = await read(client, "card");
+
+    // Right after the <head> start tag, nothing else changed, in the declared order.
+    expect((lesson as { text?: string }).text).toBe(
+      assets.widgets.lesson.html.replace(
+        "<head>",
+        '<head><meta name="hitch-display-modes" content="inline fullscreen">',
+      ),
+    );
+    expect((card as { text?: string }).text).toBe(assets.widgets.card.html);
+
+    const reordered = await connect(widgetApp({ displayModes: ["fullscreen", "inline"] }));
+    const [again] = await read(reordered, "lesson");
+    expect((again as { text?: string }).text).toContain(
+      '<meta name="hitch-display-modes" content="fullscreen inline">',
+    );
+  });
 });
 
 describe("S6 request-time checks outside development", () => {

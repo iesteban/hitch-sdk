@@ -30,12 +30,12 @@ export interface WidgetDefinition {
   /**
    * The display modes this widget supports, from the MCP Apps draft. Written on the resources/read content item as
    * `_meta.ui.availableDisplayModes` and as ChatGPT's `_meta["openai/ui"].availableDisplayModes` (which takes
-   * "inline" and "fullscreen" only), so hosts know them before they show the widget. ChatGPT shows full screen a
-   * widget that lists both "inline" and "fullscreen" and sets no `preferredDisplayMode`, so a widget that should stay
-   * in the chat in both hosts sets neither option here (a `displayModes` prop on `WidgetProvider` still narrows what
-   * it requests). A host that offers none of the listed modes still shows the widget in its default mode, usually
-   * "inline". Left out, no list is written, and the widget declares what its `WidgetProvider` or `createWidget`
-   * `displayModes` say, if anything.
+   * "inline" and "fullscreen" only), so hosts know them before they show the widget; the widget declares the same
+   * list when it connects. ChatGPT shows full screen a widget that lists both "inline" and "fullscreen" and sets no
+   * `preferredDisplayMode`, so a widget that should stay in the chat in both hosts sets neither option here (a
+   * `displayModes` prop on `WidgetProvider` still narrows what it requests). A host that offers none of the listed
+   * modes still shows the widget in its default mode, usually "inline". Left out, no list is written, and the widget
+   * declares what its `WidgetProvider` or `createWidget` `displayModes` say, if anything.
    */
   displayModes?: readonly McpUiDisplayMode[];
   /**

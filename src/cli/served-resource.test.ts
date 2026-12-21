@@ -59,6 +59,33 @@ describe("the built worker serves its widgets", { timeout: 60_000 }, () => {
     expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1"');
   });
 
+  it("a built widget whose app.widget declares displayModes is served with the hitch-display-modes element, as hitch dev and hitch deploy serve it (S4)", async () => {
+    project.write(
+      "src/server.ts",
+      project
+        .read("src/server.ts")
+        .replace(
+          'app.widget("greeting", { entry: "widgets/greeting.ts" })',
+          'app.widget("greeting", { entry: "widgets/greeting.ts", displayModes: ["inline", "fullscreen"] })',
+        ),
+    );
+    const element = '<meta name="hitch-display-modes" content="inline fullscreen">';
+
+    const greeting = (await readWidget("greeting")).content as { text: string };
+    const card = (await readWidget("card")).content as { text: string };
+
+    expect(greeting.text).toMatch(/^<!doctype html>/i);
+    const head = /<head(\s[^>]*)?>/i.exec(greeting.text);
+    expect(head).not.toBeNull();
+    // Right after the <head> start tag, once.
+    expect(greeting.text.slice((head?.index ?? 0) + (head?.[0].length ?? 0))).toMatch(
+      new RegExp(`^${element}`),
+    );
+    expect(greeting.text.split("hitch-display-modes")).toHaveLength(2);
+    expect(greeting.text).toContain("WIDGET_MARKER_GREETING");
+    expect(card.text).not.toContain("hitch-display-modes");
+  });
+
   it("includes no modulepreload polyfill in the built pages", async () => {
     const greeting = (await readWidget("greeting")).content as { text: string };
     const card = (await readWidget("card")).content as { text: string };

@@ -8,6 +8,7 @@ import {
   registerAppResource,
 } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/server";
+import { withDisplayModes } from "../core/display-modes";
 import { isDevelopment } from "./context";
 import type { WidgetDefinition } from "./tool";
 
@@ -112,7 +113,10 @@ function runChecks(
     resources.push({
       name,
       uri: `ui://${appName}/${name}`,
-      html: entry.html,
+      html:
+        definition.displayModes === undefined
+          ? entry.html
+          : withDisplayModes(entry.html, definition.displayModes),
       meta: { ui },
       readMeta: readMeta(definition, ui),
     });

@@ -143,11 +143,11 @@ export function createApp(options: AppOptions): App {
       if (widgets.has(name)) {
         throw new Error(`Widget "${name}" is already registered in app "${options.name}".`);
       }
-      // The served list is a snapshot: the developer's array may change after registration.
+      // A snapshot of what passed the checks: the developer's object and array may change after registration.
       widgets.set(
         name,
         definition.displayModes === undefined
-          ? definition
+          ? { ...definition }
           : { ...definition, displayModes: [...definition.displayModes] },
       );
     },

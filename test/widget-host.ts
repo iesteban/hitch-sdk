@@ -8,8 +8,10 @@ import {
   InMemoryTransport,
   type Transport,
 } from "@modelcontextprotocol/client";
+import type { McpUiDisplayMode, McpUiResourceMeta } from "@modelcontextprotocol/ext-apps";
 import {
   AppBridge,
+  getViewDisplayModes,
   type McpUiHostCapabilities,
   type McpUiHostContext,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
@@ -36,6 +38,8 @@ export interface TestHostOptions {
   capabilities?: McpUiHostCapabilities;
   hostContext?: McpUiHostContext;
   callTool?: (params: CallToolRequest["params"]) => CallToolResult | Promise<CallToolResult>;
+  /** The widget resource's `_meta.ui`, as a host read it from resources/read. Its availableDisplayModes, when set, are the view's declared modes. */
+  resourceUi?: McpUiResourceMeta;
 }
 
 const defer = (fn: () => void): void => {
@@ -69,12 +73,13 @@ export async function createTestHost(options: TestHostOptions = {}): Promise<Tes
     };
   };
 
-  // Like Claude: a mode the host context offers (and the view declared, when it declared any) is granted
+  // Like a draft host: a mode the host context offers (and the view declared, when it declared any, from the
+  // resource's _meta.ui first, else its capabilities) is granted
   // and announced with host-context-changed after the answer; any other mode answers the current one. Tests replace it
   // to refuse. The host keeps one context: setHostContext below updates the one a grant re-sends.
   let current: McpUiHostContext = hostContext;
   bridge.onrequestdisplaymode = async ({ mode }) => {
-    const declared = bridge.getAppCapabilities()?.availableDisplayModes;
+    const declared = getViewDisplayModes(options.resourceUi, bridge.getAppCapabilities());
     if (current.availableDisplayModes?.includes(mode) && (!declared || declared.includes(mode))) {
       current = { ...current, displayMode: mode };
       // As Claude does, the view moves and then receives the context change: the answer goes out first,
@@ -106,6 +111,18 @@ export async function createTestHost(options: TestHostOptions = {}): Promise<Tes
       bridge.setHostContext(context);
     },
   };
+}
+
+/**
+ * Puts the element the server serves for `modes` in document.head, as withDisplayModes would. Returns a
+ * function that removes it.
+ */
+export function serveDisplayModes(modes: readonly McpUiDisplayMode[]): () => void {
+  const element = document.createElement("meta");
+  element.setAttribute("name", "hitch-display-modes");
+  element.setAttribute("content", modes.join(" "));
+  document.head.prepend(element);
+  return () => element.remove();
 }
 
 interface NodeProcessLike {
