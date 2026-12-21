@@ -229,6 +229,24 @@ End users reach the card with a keyboard, a screen reader, a phone or high zoom,
 - Add the connector in Claude: **Customize → Connectors → Add → Add custom connector**, with the URL ending in `/mcp`; for an `"auth": "none"` app, choose the Authentication option **No sign-in**. In ChatGPT: **Plugins → + → Add custom MCP server**, with the same URL (for `"none"`, choose **No authentication**); create it as a plugin and install it. Full MCP connectors need a Business, Enterprise or Edu workspace, where an admin may have to add it; [OpenAI's help article](https://help.openai.com/en/articles/12584461) has the current plan rules. Hosts rename these menus now and then, so follow their current docs if a label differs.
 - There are no preview deployments: to try another branch, deploy it under a second app name.
 
+## Gotchas
+
+Where agents most often go wrong on a Hitch app. Each one is explained in its section above.
+
+- **A widget on more than one tool.** Every call to a tool with a widget opens a new card, so a mutation tool with `widget:` stacks cards in the chat. Only the one tool that opens the card has a widget.
+- **A value import from the server in a widget.** `import { openLesson } from "../src/index"` pulls server code into the widget bundle. Write `import type`.
+- **State in a module variable.** Workers keep no memory between requests, so a `let` counter resets at random. Use `ctx.user?.store` or `ctx.app.store`.
+- **`ctx.user` taken for granted.** It is `undefined` when `hitch.json` has `"auth": "none"`. Check it or use `ctx.user?.store`.
+- **Private data in `data`.** It travels as `structuredContent`, which hosts may give to the model (ChatGPT and Claude Code do). Put it behind a `visibility: ["app"]` tool.
+- **A secret in a `VITE_*` variable.** Vite inlines it into the widget HTML, which anyone can read. Secrets go in `ctx.env`.
+- **A computed widget name or `entry`, or a widget registered after its tool.** The CLI finds widgets by reading the source, and `createApp` throws when a tool names a widget that isn't registered yet.
+- **Root-absolute asset URLs.** `url(/logo.png)` and `src="/logo.png"` are refused: no `public/` folder is served. Import the asset or use a relative path.
+- **Counting on `useSendMessage` or `useSampling`.** In Claude the first only drafts the message (label the button "Prepare message") and the second isn't supported (check `supported`).
+- **Reading `useDisplayMode().available` too early.** It is empty before the handshake with the host. Pick the start mode once it is filled.
+- **Trying `hitch dev` in Claude or ChatGPT.** They can't reach `127.0.0.1`, and `hitch dev` refuses tunnels. Use a local inspector, or deploy a second app under another name.
+- **The MCP Inspector's default protocol era.** `legacy` gets `Unsupported protocol version`. Use `--protocol-era modern`.
+- **Testing a secret right after `hitch secret put`.** The command returns before the running app sees the value. Wait at least half a minute before deciding it failed.
+
 ## Checklist before handing over
 
 - [ ] `hitch.json` name matches `createApp`; secrets declared by name only; no `build` field.

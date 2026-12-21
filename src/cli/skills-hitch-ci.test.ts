@@ -41,6 +41,15 @@ describe("skills/hitch-ci (S3)", () => {
     expect(text).toMatch(/Account/);
   });
 
+  it("names the messages a refused CI run prints, not status codes the log never shows", () => {
+    // The CLI prints the API's message alone, so an agent searches the run's log for that text.
+    const text = read();
+
+    expect(text).toContain("That app belongs to another account, so you can't change it.");
+    expect(text).toContain("The Hitch API refused HITCH_TOKEN.");
+    expect(text).not.toMatch(/`40[13]/);
+  });
+
   it("never holds a real-looking token", () => {
     expect(read()).not.toMatch(/HITCH_TOKEN:\s*[A-Za-z0-9_-]{20,}/);
   });

@@ -139,6 +139,20 @@ describe("@hitchapps/sdk's public content (S3)", () => {
     );
     expect(hits).toEqual([]);
   });
+
+  it.each(["hitch-app", "hitch-ci"])(
+    "skills/%s works in any project: a Gotchas section, and no paths, fork or injected shell command",
+    (name) => {
+      // `hitch skills sync` copies the skill into the developer's project, whose layout isn't ours,
+      // and other agents read it as plain text: no activation globs, no subagent, nothing that runs
+      // a command on the developer's machine when the skill loads.
+      const text = read(`skills/${name}/SKILL.md`);
+      const front = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1] ?? "";
+      expect(front).not.toMatch(/^(paths|context|agent|allowed-tools):/m);
+      expect(text).not.toMatch(/(^|\s)!`|^```!/m);
+      expect(text).toMatch(/^## Gotchas$/m);
+    },
+  );
 });
 
 // T7g of odd/tasks/developer-experience.md (S7; ADR 0042 D4): a new app starts with `hitch init`, which the
