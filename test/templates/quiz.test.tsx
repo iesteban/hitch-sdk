@@ -799,6 +799,56 @@ describe("the quiz card (S7)", () => {
       expect(screen.getByRole("status").textContent).not.toContain("couldn't be confirmed");
     });
 
+    it("an older Ask that succeeds late never replaces a newer Ask's status, and each click sends its own message", async () => {
+      const scenario = await mount({ ask: "accepted" });
+      await ready();
+      const received: unknown[] = [];
+      const resolvers: (() => void)[] = [];
+      scenario.host.bridge.onmessage = async (params) => {
+        received.push(params);
+        if (received.length === 1) {
+          return new Promise<Record<string, never>>((resolve) => {
+            resolvers.push(() => resolve({}));
+          });
+        }
+        return {};
+      };
+
+      await act(async () => {
+        fireEvent.click(askButtons()[0] as HTMLElement);
+      });
+      await advance(50);
+      await act(async () => {
+        fireEvent.click(askButtons()[1] as HTMLElement);
+      });
+      await advance(50);
+      const second = acceptedText(QUESTIONS[1]?.prompt as string);
+      await waitFor(() => expect(screen.getByRole("status").textContent).toContain(second));
+      const shown = screen.getByRole("status").textContent;
+
+      await act(async () => {
+        resolvers[0]?.();
+      });
+      await advance(50);
+
+      expect(received).toEqual([
+        FIRST_MESSAGE,
+        {
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text: 'Help me think through this quiz question without telling me the answer: "How many legs has a spider?" Choices: Six / Eight.',
+            },
+          ],
+        },
+      ]);
+      expect(screen.getByRole("status").textContent).toBe(shown);
+      expect(screen.getByRole("status").textContent).not.toContain(
+        acceptedText(QUESTIONS[0]?.prompt as string),
+      );
+    });
+
     it("the button stays enabled while its request is pending", async () => {
       await mount({ ask: "silent" });
       await ready();
