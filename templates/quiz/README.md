@@ -8,7 +8,7 @@ A Hitch app made with `hitch init`. It teaches the pattern the `hitch-app` skill
 | `answer_question` | the card (and the model) | Checks a choice on the server and changes the user's score. No card of its own. |
 | `get_quiz_state` | the card only (`visibility: ["app"]`) | The user's answers and score, which the card polls. |
 
-The card opens out of the chat (Claude's side panel, full screen in ChatGPT, when each host can), and its Restore button brings it back; to keep it in the chat in both hosts, remove both `displayModes` and `preferredDisplayMode` from `app.widget`.
+The card opens out of the chat (Claude's side panel, full screen in ChatGPT, when each host can), and its Restore button brings it back; to keep it in the chat in both hosts, remove both `displayModes` and `preferredDisplayMode` from `app.widget`. Out of the chat, the card keeps its bottom 112 px clear for ChatGPT's floating composer (the `[data-maximized]` rules in its CSS).
 
 The answer key lives in `src/index.ts` and never leaves the server, so the model can't read them from `structuredContent`.
 

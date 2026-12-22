@@ -549,6 +549,58 @@ describe("the quiz card (S7)", () => {
     expect(last?.content?.find((block) => block.type === "text")?.text).toContain("q2: Eight");
   });
 
+  it("out of inline, the card's root keeps a bottom clearance for a floating composer, and inline it keeps none", async () => {
+    const scenario = await mount();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Maximize" })).toBeDefined());
+    const root = () => document.querySelector("main") as HTMLElement;
+    const paddingBottom = () => getComputedStyle(root()).paddingBottom;
+    const move = async (displayMode: McpUiDisplayMode) => {
+      await act(async () => {
+        scenario.host.setHostContext({
+          displayMode,
+          availableDisplayModes: ["inline", "fullscreen", "pip"],
+        });
+      });
+      await advance(50);
+    };
+    const expectNoClearance = () => {
+      expect(root().hasAttribute("data-maximized")).toBe(false);
+      expect(paddingBottom()).toBe("calc(16px + 0px)");
+    };
+
+    expectNoClearance();
+
+    for (const mode of ["fullscreen", "pip"] as const) {
+      await move(mode);
+      expect(root().hasAttribute("data-maximized"), mode).toBe(true);
+      expect(paddingBottom(), mode).toContain("112px");
+    }
+
+    await move("inline");
+    expectNoClearance();
+
+    // The stylesheet's clearance rules, and only under data-maximized, so inline nothing changes.
+    const css = [...document.querySelectorAll("style")].map((el) => el.textContent).join("\n");
+    const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
+      ([, selector = "", body = ""]) => ({
+        selector: selector.trim(),
+        body: body.replace(/\s+/g, ""),
+      }),
+    );
+    const rootRules = rules.filter((rule) =>
+      rule.body.includes("padding-bottom:calc(16px+max(var(--hitch-safe-bottom,0px),112px))"),
+    );
+    const pageRules = rules.filter((rule) => rule.body.includes("scroll-padding-bottom:112px"));
+    expect(rootRules.map((rule) => rule.selector)).toEqual([
+      expect.stringContaining("[data-maximized]"),
+    ]);
+    // happy-dom keeps a stale answer for :has(), so the page rule is checked by its selector: the page,
+    // while it has a maximized root (the attribute is on <main>, so html[data-maximized] never matches).
+    expect(pageRules.map((rule) => rule.selector)).toEqual([
+      expect.stringMatching(/^(html|:root):has\(\[data-maximized\]\)$/),
+    ]);
+  });
+
   it("its dark fallbacks follow the host's data-theme, not the OS's color scheme", async () => {
     await mount();
 

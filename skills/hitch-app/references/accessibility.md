@@ -38,7 +38,7 @@ The host owns the page around the card (its title, landmarks, chrome, and the if
 | 2.4.3 Focus order | Tab order follows the visual order. No positive `tabindex`. |
 | 2.4.6 Headings and labels | Headings and labels say what the section or field is for. |
 | 2.4.7 Focus visible | A visible focus indicator on every control; never `outline: none` without a replacement. |
-| 2.4.11 Focus not obscured (minimum) | A focused control is never fully hidden, for example under the host's mobile header or under a `position: fixed` bar. `useSafeArea()` padding prevents most cases. |
+| 2.4.11 Focus not obscured (minimum) | A focused control is never fully hidden, for example under the host's mobile header, under ChatGPT's floating composer in full screen (keep about 112 px clear at the bottom out of `inline`, as the templates do), or under a `position: fixed` bar. `useSafeArea()` padding prevents most cases. |
 | 2.5.3 Label in name | A control's accessible name contains its visible label (the mode button labelled "Maximize" is named "Maximize", not "Toggle"). |
 | 2.5.7 Dragging movements | Anything done by dragging (reorder, slider, map) also works with single clicks or taps. |
 | 2.5.8 Target size (minimum) | Targets are at least 24 × 24 CSS px, or spaced so that a 24 px circle around each one doesn't overlap another. Aim for 44 × 44 on touch. |

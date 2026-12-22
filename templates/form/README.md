@@ -8,7 +8,7 @@ A Hitch app made with `hitch init`: a feedback form (topic, rating from 1 to 5, 
 | `submit_form` | the card only (`visibility: ["app"]`) | Validates the input with Zod and stores it. The user's input, never the model's. |
 | `my_submissions` | the model (read-only) | Lists what the user sent, newest last. No card of its own. |
 
-The card opens out of the chat (Claude's side panel, full screen in ChatGPT, when each host can), and its Restore button brings it back; to keep it in the chat in both hosts, remove both `displayModes` and `preferredDisplayMode` from `app.widget`.
+The card opens out of the chat (Claude's side panel, full screen in ChatGPT, when each host can), and its Restore button brings it back; to keep it in the chat in both hosts, remove both `displayModes` and `preferredDisplayMode` from `app.widget`. Out of the chat, the card keeps its bottom 112 px clear for ChatGPT's floating composer (the `[data-maximized]` rules in its CSS).
 
 The Zod schema in `src/index.ts` is the authority on what a submission may hold. The card's checks in `widgets/form.tsx` repeat those rules so the user sees what to fix before sending; change both together.
 

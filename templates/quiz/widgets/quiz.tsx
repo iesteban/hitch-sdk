@@ -40,6 +40,12 @@ html, body { background: transparent; margin: 0; }
   padding: calc(16px + var(--hitch-safe-top, 0px)) calc(16px + var(--hitch-safe-right, 0px))
     calc(16px + var(--hitch-safe-bottom, 0px)) calc(16px + var(--hitch-safe-left, 0px));
 }
+/* Out of inline (in any host), keep the bottom clear: full screen in ChatGPT, its floating composer
+   covers the bottom of the view (hostContext["openai/occludingRects"]). 112px is the composer's
+   ~96px plus a 16px gap. The last control can scroll above it, and a focused one is scrolled clear
+   of it. Keep this if you move controls to the bottom. */
+.quiz[data-maximized] { padding-bottom: calc(16px + max(var(--hitch-safe-bottom, 0px), 112px)); }
+html:has([data-maximized]) { scroll-padding-bottom: 112px; }
 [data-theme="dark"] .quiz {
   --q-fg: var(--color-text-primary, #f2f2f2);
   --q-bg: var(--color-background-primary, #1c1c1c);
@@ -180,7 +186,7 @@ function Quiz() {
   }
 
   return (
-    <main className="quiz">
+    <main className="quiz" data-maximized={maximized || undefined}>
       <style>{CSS}</style>
       <header>
         <h1>Quiz</h1>
