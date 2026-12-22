@@ -1452,6 +1452,20 @@ describe("Widget.supports (T7e3)", () => {
   });
 });
 
+describe("Widget.supports and the message capability (S6)", () => {
+  it('widget.supports("message") still reports the capability itself, with or without text', async () => {
+    for (const message of [{}, { image: {} }, { text: {} }]) {
+      const host = await createTestHost({ capabilities: { serverTools: {}, message } });
+      const widget = createWidget({ name: "lesson" });
+
+      await widget.connect(host.transport);
+
+      expect(widget.supports("message"), JSON.stringify(message)).toBe(true);
+      expect(widget.getState().hostCapabilities?.message, JSON.stringify(message)).toEqual(message);
+    }
+  });
+});
+
 describe("the safe area (T7e3)", () => {
   const variable = (name: string) => document.documentElement.style.getPropertyValue(name);
 

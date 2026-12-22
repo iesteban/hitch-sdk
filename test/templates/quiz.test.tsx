@@ -78,6 +78,8 @@ async function mount(
      * error, or never (silent). Without it the host declares no `message`.
      */
     ask?: "accepted" | "isError" | "error" | "silent";
+    /** S6: the `message` capability the host declares when `ask` is set; `{ text: {} }` without it. */
+    messageCapability?: { text?: Record<string, never>; image?: Record<string, never> };
   } = {},
 ) {
   const state: QuizState = { score: 0, answered: 0, answers: {}, version: 0 };
@@ -88,7 +90,14 @@ async function mount(
   const delayed: (() => void)[] = [];
   const messages: unknown[] = [];
   const host = await createTestHost({
-    ...(options.ask ? { capabilities: { serverTools: {}, message: { text: {} } } } : {}),
+    ...(options.ask
+      ? {
+          capabilities: {
+            serverTools: {},
+            message: options.messageCapability ?? { text: {} },
+          },
+        }
+      : {}),
     hostContext: {
       displayMode: "inline",
       availableDisplayModes: options.modes ?? ["inline", "fullscreen"],
@@ -546,6 +555,13 @@ describe("the quiz card (S7)", () => {
       cleanup();
       await mount();
       await ready();
+      expect(askButtons()).toHaveLength(0);
+    });
+
+    it("shows no Ask about this question button when the host's message capability has no text", async () => {
+      await mount({ ask: "accepted", messageCapability: { image: {} } });
+      await ready();
+
       expect(askButtons()).toHaveLength(0);
     });
 

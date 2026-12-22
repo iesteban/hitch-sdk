@@ -7,7 +7,7 @@ import type { WidgetActionName } from "../widget/index";
 import { useWidget } from "./provider";
 import { useHostCapabilities, useHostContext } from "./state-hooks";
 
-/** A host feature that may not be available. `supported`: the host declared the capability. `call` is always callable: an unsupported host answers with its own error. */
+/** A host feature that may not be available. `supported`: the host declared the capability (for `useSendMessage`, its `text` modality). `call` is always callable: an unsupported host answers with its own error. */
 export interface Optional<F> {
   supported: boolean;
   call: F;
@@ -44,14 +44,17 @@ function useOptionalAction<K extends WidgetActionName>(
 }
 
 /**
- * Asks the host to add a user message to the conversation. Hosts differ: ChatGPT sends it, Claude asks the user
+ * Asks the host to add a user message to the conversation. `supported` is true only when the host's `message`
+ * capability declares `text`, the content this hook is for. Hosts differ: ChatGPT sends it, Claude asks the user
  * to allow it or puts it in the message box, VS Code puts it in the chat input. Call it only from a click or key
  * press. A result without `isError` means the host took the request, not that the message was sent; a rejection
  * can mean the request timed out, not that the host refused. ext-apps' default request timeout is 60 s and may
  * fire while Claude's dialog is still open: pass `{ timeout }` as the second argument.
  */
 export function useSendMessage(): Optional<App["sendMessage"]> {
-  return useOptionalAction("sendMessage", "message");
+  const { call } = useOptionalAction("sendMessage", "message");
+  const supported = useHostCapabilities()?.message?.text !== undefined;
+  return { supported, call };
 }
 
 /** Tells the model what the widget shows. Each call replaces the previous context. */

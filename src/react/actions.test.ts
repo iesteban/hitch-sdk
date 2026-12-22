@@ -535,3 +535,55 @@ describe("useDisplayMode and the widget's declared displayModes (L66)", () => {
     });
   });
 });
+
+describe("useSendMessage needs the text modality (S6)", () => {
+  it("useSendMessage reports supported: false when the host's message capability has no text (message: { image: {} }), and call still reaches the host", async () => {
+    // openLinks is declared only to tell the answered handshake apart from the first render.
+    const host = await createTestHost({
+      capabilities: { serverTools: {}, message: { image: {} }, openLinks: {} },
+    });
+    const requests = recordActions(host);
+    renderUnderHost(host, createElement(ActionsCard));
+    await waitFor(() => {
+      expect(screen.getByTestId("supported").textContent).toContain("link:true");
+    });
+
+    expect(screen.getByTestId("supported").textContent).toBe(
+      "message:false context:false sampling:false link:true download:false",
+    );
+
+    fireEvent.click(screen.getByText("act"));
+
+    await waitFor(() => {
+      expect(requests.messages).toEqual([
+        { role: "user", content: [{ type: "text", text: "Next lesson, please" }] },
+      ]);
+    });
+  });
+
+  it("useSendMessage reports supported: true when the host's message capability declares text beside other modalities", async () => {
+    const host = await createTestHost({
+      capabilities: { serverTools: {}, message: { image: {}, text: {} } },
+    });
+    renderUnderHost(host, createElement(SupportedCard));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("flags").textContent).toBe(
+        "message:true context:false sampling:false link:false download:false",
+      );
+    });
+  });
+
+  it("useModelContext stays supported when updateModelContext declares no text (S6: it doesn't change)", async () => {
+    const host = await createTestHost({
+      capabilities: { serverTools: {}, updateModelContext: { image: {} } },
+    });
+    renderUnderHost(host, createElement(SupportedCard));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("flags").textContent).toBe(
+        "message:false context:true sampling:false link:false download:false",
+      );
+    });
+  });
+});

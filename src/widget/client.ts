@@ -143,7 +143,11 @@ export interface Widget {
     input: InferToolInput<H>,
     options: PollOptions<H>,
   ): () => void;
-  /** True when the host declared the capability in its ui/initialize answer, not when it will honor a request. */
+  /**
+   * True when the host declared the capability in its ui/initialize answer, not when it will honor a request.
+   * `supports("message")` is true for any message capability: before sending text with `actions.sendMessage`, check
+   * `getState().hostCapabilities?.message?.text`, as `useSendMessage().supported` does.
+   */
   supports(capability: keyof McpUiHostCapabilities): boolean;
   /**
    * Waits for the handshake, then asks the host for the first requested mode in `getAvailableDisplayModes()`.
