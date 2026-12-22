@@ -8,6 +8,8 @@ A Hitch app made with `hitch init`: a feedback form (topic, rating from 1 to 5, 
 | `submit_form` | the card only (`visibility: ["app"]`) | Validates the input with Zod and stores it. The user's input, never the model's. |
 | `my_submissions` | the model (read-only) | Lists what the user sent, newest last. No card of its own. |
 
+The card opens out of the chat (Claude's side panel, full screen in ChatGPT, when each host can), and its Restore button brings it back; to keep it in the chat in both hosts, remove both `displayModes` and `preferredDisplayMode` from `app.widget`.
+
 The Zod schema in `src/index.ts` is the authority on what a submission may hold. The card's checks in `widgets/form.tsx` repeat those rules so the user sees what to fix before sending; change both together.
 
 Whose data this is: submissions are each user's own, in `ctx.user.store`, newest last, at most the newest 20, so the stored value stays well under the store's size limit. The app's owner can't read them. For feedback the owner must see, keep it in `ctx.app.store` instead, and keep it bounded.

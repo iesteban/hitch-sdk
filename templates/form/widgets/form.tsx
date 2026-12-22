@@ -289,11 +289,7 @@ function Form() {
 /** The card inside its provider. `transport` exists for tests, which pass the test host's; the page leaves it out. */
 function Root({ transport }: { transport?: ComponentProps<typeof WidgetProvider>["transport"] }) {
   return (
-    <WidgetProvider
-      name="form"
-      displayModes={["inline", "fullscreen"]}
-      {...(transport ? { transport } : {})}
-    >
+    <WidgetProvider name="form" {...(transport ? { transport } : {})}>
       <Form />
     </WidgetProvider>
   );

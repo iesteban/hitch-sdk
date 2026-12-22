@@ -43,6 +43,24 @@ The widget and server entry points mirror [`@modelcontextprotocol/ext-apps`](htt
 
 Widget code imports the server only with `import type`, to type a tool's result from its handle.
 
+## Display modes
+
+Declare on `app.widget` how a widget can be shown:
+
+```ts
+app.widget("game", {
+  entry: "widgets/game.tsx",
+  displayModes: ["inline", "fullscreen"],
+  preferredDisplayMode: "fullscreen",
+});
+```
+
+- `displayModes` lists the modes the widget supports (`"inline"`, `"fullscreen"`, `"pip"`). The host gets the list, and so does the widget, which declares the same one. The served list wins over the `displayModes` prop of `WidgetProvider`, and a prop that disagrees logs a warning.
+- `preferredDisplayMode: "fullscreen"` asks the host to open the card out of the chat with no click: Claude's side panel, full screen in ChatGPT. Hosts may ignore it.
+- The templates set both, so their cards open out of the chat. To stay inline in both hosts, set neither option: ChatGPT opens full screen a widget that lists both `inline` and `fullscreen` with no preference.
+
+Both are fields of the MCP Apps draft, not of the 2026-01-26 specification. Request a mode from widget code only on a click, and render a Maximize/Restore button as the way out and back.
+
 ## The `hitch` CLI
 
 The package installs `hitch` into `node_modules/.bin`: run it as `npx --no-install hitch <command>` or from an npm script, in the app folder (the one with `hitch.json`); without `--no-install`, npx fetches the unrelated npm package `hitch` when the local one is missing, and runs it, without asking when there is no terminal.

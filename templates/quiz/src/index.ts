@@ -57,7 +57,16 @@ function summarize({ answers, version }: State) {
 }
 
 // The card is the only thing that opens a widget.
-app.widget("quiz", { entry: "widgets/quiz.tsx", prefersBorder: false });
+// The card opens out of the chat in Claude and ChatGPT, when they can; its Restore button brings it
+// back. `displayModes` and `preferredDisplayMode` are MCP Apps draft fields, not in the 2026-01-26
+// spec. To keep the card in the chat in both hosts, remove both options: removing only
+// `preferredDisplayMode` keeps it inline in Claude, not in ChatGPT.
+app.widget("quiz", {
+  entry: "widgets/quiz.tsx",
+  prefersBorder: false,
+  displayModes: ["inline", "fullscreen"],
+  preferredDisplayMode: "fullscreen",
+});
 
 // 1. The ONE tool with a widget: opens the card.
 export const startQuiz = app.tool(

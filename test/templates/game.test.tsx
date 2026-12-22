@@ -17,7 +17,7 @@ import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WidgetProvider } from "../../src/react/index";
 import { Game, Root } from "../../templates/game/widgets/game";
-import { createTestHost, type TestHost } from "../widget-host";
+import { createTestHost, serveDisplayModes, type TestHost } from "../widget-host";
 
 /** The number the test host's server holds. */
 const SECRET = 42;
@@ -47,8 +47,14 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
 });
 
+/** Removers of the served display-modes elements a test planted. */
+const served: (() => void)[] = [];
+
 afterEach(() => {
   cleanup();
+  for (const unserve of served.splice(0)) {
+    unserve();
+  }
   vi.useRealTimers();
 });
 
@@ -187,12 +193,10 @@ async function mount(
     return grant(params, extra);
   };
 
+  served.push(serveDisplayModes(["inline", "fullscreen"]));
+
   render(
-    createElement(
-      WidgetProvider,
-      { name: "game", transport: host.transport, displayModes: ["inline", "fullscreen"] },
-      createElement(Game),
-    ),
+    createElement(WidgetProvider, { name: "game", transport: host.transport }, createElement(Game)),
   );
   await host.initialized;
   if (options.sendResult !== false) {
@@ -629,6 +633,26 @@ describe("the game card (S7)", () => {
     await waitFor(() => expect(field().getAttribute("aria-invalid")).not.toBe("true"));
   });
 
+  it("the card declares the served display modes inline and fullscreen on connect, with no displayModes prop", async () => {
+    const declared = async () => {
+      const host = await createTestHost({
+        hostContext: { displayMode: "inline", availableDisplayModes: ["inline", "fullscreen"] },
+      });
+      render(createElement(Root, { transport: host.transport }));
+      await host.initialized;
+      return host.bridge.getAppCapabilities()?.availableDisplayModes;
+    };
+
+    const unserve = serveDisplayModes(["inline", "fullscreen"]);
+    served.push(unserve);
+    expect(await declared()).toEqual(["inline", "fullscreen"]);
+
+    // With no served list the card's root declares none of its own: it passes no displayModes prop.
+    cleanup();
+    unserve();
+    expect(await declared()).toBeUndefined();
+  });
+
   it("requests no display mode on start, and Maximize requests fullscreen from its click, then becomes Restore", async () => {
     const scenario = await mount();
     await ready();
@@ -729,6 +753,8 @@ describe("the game card (S7)", () => {
       hostContext: { displayMode: "inline", availableDisplayModes: ["inline", "fullscreen"] },
     });
     // Root takes the test host's transport as an optional `transport` prop and passes it to WidgetProvider.
+    // The server serves the list (app.widget's displayModes); Root passes no displayModes prop of its own (S8).
+    served.push(serveDisplayModes(["inline", "fullscreen"]));
     render(createElement(Root, { transport: host.transport }));
     await host.initialized;
     await host.bridge.sendToolResult({

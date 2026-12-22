@@ -14,7 +14,7 @@ import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WidgetProvider } from "../../src/react/index";
 import { Form, Root } from "../../templates/form/widgets/form";
-import { createTestHost, type TestHost } from "../widget-host";
+import { createTestHost, serveDisplayModes, type TestHost } from "../widget-host";
 
 const textResult = (text: string, structuredContent: Record<string, unknown>): CallToolResult => ({
   content: [{ type: "text", text }],
@@ -25,8 +25,14 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
 });
 
+/** Removers of the served display-modes elements a test planted. */
+const served: (() => void)[] = [];
+
 afterEach(() => {
   cleanup();
+  for (const unserve of served.splice(0)) {
+    unserve();
+  }
   vi.useRealTimers();
 });
 
@@ -46,6 +52,7 @@ async function mount(
     holdSubmit?: boolean;
     sendResult?: boolean;
     modes?: McpUiDisplayMode[];
+    displayMode?: McpUiDisplayMode;
     /** The version open_form reports (what the card has seen). */
     opened?: number;
     /** The version each save answers with, in order; by default the opened version plus the number of saves. */
@@ -61,7 +68,7 @@ async function mount(
   let settleSubmit: (outcome: "saved" | "failed") => void = () => {};
   const host = await createTestHost({
     hostContext: {
-      displayMode: "inline",
+      displayMode: options.displayMode ?? "inline",
       availableDisplayModes: options.modes ?? ["inline", "fullscreen"],
     },
     callTool: (params) => {
@@ -115,12 +122,10 @@ async function mount(
     return grant(params, extra);
   };
 
+  served.push(serveDisplayModes(["inline", "fullscreen"]));
+
   render(
-    createElement(
-      WidgetProvider,
-      { name: "form", transport: host.transport, displayModes: ["inline", "fullscreen"] },
-      createElement(Form),
-    ),
+    createElement(WidgetProvider, { name: "form", transport: host.transport }, createElement(Form)),
   );
   await host.initialized;
   if (options.sendResult !== false) {
@@ -577,6 +582,26 @@ describe("the form card (S7)", () => {
     ).toContain("Message two");
   });
 
+  it("the card declares the served display modes inline and fullscreen on connect, with no displayModes prop", async () => {
+    const declared = async () => {
+      const host = await createTestHost({
+        hostContext: { displayMode: "inline", availableDisplayModes: ["inline", "fullscreen"] },
+      });
+      render(createElement(Root, { transport: host.transport }));
+      await host.initialized;
+      return host.bridge.getAppCapabilities()?.availableDisplayModes;
+    };
+
+    const unserve = serveDisplayModes(["inline", "fullscreen"]);
+    served.push(unserve);
+    expect(await declared()).toEqual(["inline", "fullscreen"]);
+
+    // With no served list the card's root declares none of its own: it passes no displayModes prop.
+    cleanup();
+    unserve();
+    expect(await declared()).toBeUndefined();
+  });
+
   it("requests no display mode on start, and Maximize requests fullscreen from its click, then becomes Restore", async () => {
     const scenario = await mount();
     await ready();
@@ -597,6 +622,24 @@ describe("the form card (S7)", () => {
     });
     await advance(50);
     expect(scenario.displayModes).toEqual(["fullscreen", "inline"]);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Maximize" })).toBeDefined());
+  });
+
+  it("opened full screen by the host, the card shows Restore, requests no display mode, and Restore requests inline", async () => {
+    const scenario = await mount({ displayMode: "fullscreen" });
+    await ready();
+    await advance(5000);
+
+    expect(screen.getByRole("button", { name: "Restore" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Maximize" })).toBeNull();
+    expect(scenario.displayModes).toEqual([]);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    });
+    await advance(50);
+
+    expect(scenario.displayModes).toEqual(["inline"]);
     await waitFor(() => expect(screen.getByRole("button", { name: "Maximize" })).toBeDefined());
   });
 
@@ -650,6 +693,8 @@ describe("the form card (S7)", () => {
       hostContext: { displayMode: "inline", availableDisplayModes: ["inline", "fullscreen"] },
     });
     // Root takes the test host's transport as an optional `transport` prop and passes it to WidgetProvider.
+    // The server serves the list (app.widget's displayModes); Root passes no displayModes prop of its own (S8).
+    served.push(serveDisplayModes(["inline", "fullscreen"]));
     render(createElement(Root, { transport: host.transport }));
     await host.initialized;
     await host.bridge.sendToolResult({

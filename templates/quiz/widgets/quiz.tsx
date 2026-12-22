@@ -233,11 +233,7 @@ function Quiz() {
 /** The card inside its provider. `transport` exists for tests, which pass the test host's; the page leaves it out. */
 function Root({ transport }: { transport?: ComponentProps<typeof WidgetProvider>["transport"] }) {
   return (
-    <WidgetProvider
-      name="quiz"
-      displayModes={["inline", "fullscreen"]}
-      {...(transport ? { transport } : {})}
-    >
+    <WidgetProvider name="quiz" {...(transport ? { transport } : {})}>
       <Quiz />
     </WidgetProvider>
   );

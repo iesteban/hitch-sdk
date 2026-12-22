@@ -322,11 +322,7 @@ function Game() {
 /** The card inside its provider. `transport` exists for tests, which pass the test host's; the page leaves it out. */
 function Root({ transport }: { transport?: ComponentProps<typeof WidgetProvider>["transport"] }) {
   return (
-    <WidgetProvider
-      name="game"
-      displayModes={["inline", "fullscreen"]}
-      {...(transport ? { transport } : {})}
-    >
+    <WidgetProvider name="game" {...(transport ? { transport } : {})}>
       <Game />
     </WidgetProvider>
   );

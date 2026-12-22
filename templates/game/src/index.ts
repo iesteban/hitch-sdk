@@ -75,12 +75,14 @@ function freshGame(before: Game | undefined): Game {
 }
 
 // The card is the only thing that opens a widget.
-// `preferredDisplayMode` is an MCP Apps draft field, not in the 2026-01-26 spec. The option writes
-// `_meta.ui`, which Claude reads today, and `openai/ui`, which ChatGPT reads. The card's
-// Maximize/Restore button still works where a host ignores it. Remove the option to stay in the chat.
+// The card opens out of the chat in Claude and ChatGPT, when they can; its Restore button brings it
+// back. `displayModes` and `preferredDisplayMode` are MCP Apps draft fields, not in the 2026-01-26
+// spec. To keep the card in the chat in both hosts, remove both options: removing only
+// `preferredDisplayMode` keeps it inline in Claude, not in ChatGPT.
 app.widget("game", {
   entry: "widgets/game.tsx",
   prefersBorder: false,
+  displayModes: ["inline", "fullscreen"],
   preferredDisplayMode: "fullscreen",
 });
 

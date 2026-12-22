@@ -249,14 +249,25 @@ describe("the quiz template's server (S7)", () => {
     expect(state.isError).not.toBe(true);
   });
 
-  it("the widget never asks a host to open it out of the chat: no preferredDisplayMode on the read item", async () => {
+  it("the read item asks hosts to open the card out of the chat: displayModes inline and fullscreen and preferredDisplayMode fullscreen in _meta.ui and openai/ui, and the list entry carries neither", async () => {
     const { client } = await connect();
 
     const { contents } = await client.readResource({ uri: "ui://quiz/quiz" });
+    const { resources } = await client.listResources();
 
-    const meta = contents[0]?._meta as Record<string, unknown> | undefined;
-    expect(JSON.stringify(meta ?? {})).not.toContain("preferredDisplayMode");
-    expect(meta?.["openai/ui"]).toBeUndefined();
+    expect(contents[0]?._meta).toEqual({
+      ui: {
+        prefersBorder: false,
+        availableDisplayModes: ["inline", "fullscreen"],
+        preferredDisplayMode: "fullscreen",
+      },
+      "openai/ui": {
+        availableDisplayModes: ["inline", "fullscreen"],
+        preferredDisplayMode: "fullscreen",
+      },
+    });
+    const entry = resources.find((r) => r.uri === "ui://quiz/quiz");
+    expect(entry?._meta).toEqual({ ui: { prefersBorder: false } });
   });
 
   it("answer_question and get_quiz_state return the user's own answers and a version that counts each change, never the key", async () => {

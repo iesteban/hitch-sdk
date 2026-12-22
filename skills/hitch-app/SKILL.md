@@ -21,7 +21,7 @@ npx @hitchapps/sdk@next init my-quiz --template quiz
 
 The template is one of `quiz`, `game` or `form`. `.` works only inside a folder that is completely empty (not even `.git` or an agent instructions file), which your working folder rarely is: create a new folder instead.
 
-Pick the template closest to the request: `quiz` keeps each user's progress, `game` keeps a leaderboard shared by every user and opens out of the chat without a click (for a card that stays in the chat, remove the `preferredDisplayMode` option from its `app.widget` in `src/index.ts`), and `form` takes input through a tool only the app can call (`["app"]`). The folder's name becomes the app's name. Then run `npm install` in the new folder, and run every later command from that folder, as an npm script (`npm run dev`, `npm run deploy`) or as `npx --no-install hitch <command>`. Without `--no-install`, npx fetches the unrelated npm package `hitch` whenever the project's own bin is missing (a wrong folder, a failed install); never run `hitch` through npx without it.
+Pick the template closest to the request: `quiz` keeps each user's progress, `game` keeps a leaderboard shared by every user, and `form` takes input through a tool only the app can call (`["app"]`). All three open out of the chat without a click (for a card that stays in the chat, remove both `displayModes` and `preferredDisplayMode` from its `app.widget` in `src/index.ts`). The folder's name becomes the app's name. Then run `npm install` in the new folder, and run every later command from that folder, as an npm script (`npm run dev`, `npm run deploy`) or as `npx --no-install hitch <command>`. Without `--no-install`, npx fetches the unrelated npm package `hitch` whenever the project's own bin is missing (a wrong folder, a failed install); never run `hitch` through npx without it.
 
 ## Project layout
 
@@ -134,7 +134,8 @@ Rules for `app.tool`:
 - `csp`: extra origins the widget needs (`connectDomains` for `fetch`, `resourceDomains` for images/fonts, `frameDomains`, `baseUriDomains`). The widget's own bundled code always runs; anything external is blocked unless listed. Prefer calling your own server tools over fetching external APIs from the widget. Don't inline fonts as `data:` URLs: hosts block them; use the host's fonts (`var(--font-sans, system-ui)`) or a font origin in `resourceDomains`.
 - `permissions`: `camera`, `microphone`, `geolocation`, `clipboardWrite`. The host may refuse; feature-detect.
 - `prefersBorder`: set it explicitly; host defaults vary.
-- `preferredDisplayMode: "fullscreen"`: a host hint, outside the MCP Apps specification. Claude opens its side panel and ChatGPT opens full screen when a tool opens the widget, with no click; no other host documents it, and Claude says the key can move. If the widget declares `displayModes`, the list must include `"fullscreen"`. Use it only for a card meant to live outside the chat.
+- `displayModes`: the modes the widget supports, any of `"inline"`, `"fullscreen"` and `"pip"`, each at most once. Declare it here, on the widget you write. The server sends the list to the host (`_meta.ui.availableDisplayModes` and `openai/ui`) and to the widget, which declares the same one when it connects; it wins over the `displayModes` prop of `WidgetProvider`, and a prop that disagrees logs a warning. ChatGPT opens full screen a widget that lists both `"inline"` and `"fullscreen"` and sets no `preferredDisplayMode`, so to stay in the chat in both hosts set neither option here (the `WidgetProvider` prop can still narrow the widget's modes).
+- `preferredDisplayMode: "fullscreen"`: a hint a host may ignore. Claude opens its side panel and ChatGPT opens full screen when a tool opens the widget, with no click. With `displayModes` set, the list must include `"fullscreen"`. Both options are fields of the MCP Apps draft, not of the 2026-01-26 specification.
 
 `ctx` in every handler:
 
@@ -166,8 +167,9 @@ function Lesson() {
   // ...render, call useModelContext after interactions, see the rules below
 }
 
+// The modes come from app.widget("lesson", { displayModes }) on the server.
 createRoot(document.getElementById("root")!).render(
-  <WidgetProvider name="lesson" displayModes={["inline", "fullscreen"]}>
+  <WidgetProvider name="lesson">
     <Lesson />
   </WidgetProvider>,
 );
@@ -194,7 +196,7 @@ These come from what works in Claude today. Tell the user why when you apply the
 1. **One card per conversation.** Every call to a tool with a widget creates a **new** card. So: exactly one model-visible tool with a widget (opens the card, description says "call only once"); mutation tools without a widget ("updates the open card"); widget helpers with `visibility: ["app"]`.
 2. **The card refreshes itself.** The server can't push into an open card. Poll an app-only state tool with `useCallTool<typeof getState>("get_state", { refetchInterval: 2000 })` (paused while the tab is hidden, one call at a time, the interval counted from each answer, stopped when the host tears the card down; `loading` is true only until the first answer, and `input` is needed to poll a tool with a required field). The interval must be at least 1000 ms, and `refetchInterval: 0` means no polling. Every poll is a real tool call: one card at 2000 ms is 43,200 calls a day, so prefer about 5000 ms for state that changes rarely. Keep a `version` counter in the stored state, and repaint only when it changes.
 3. **Tell the model what the card shows.** After every user interaction in the card, call `useModelContext()` with the **full** current state. It doesn't trigger a reply; it's sent with the user's next message, and each call replaces the previous one.
-4. **Leave the chat on a click.** Declare `displayModes={["inline", "fullscreen"]}`. Never request a mode on start or from a timer: Claude refuses it, and VS Code opens an editor tab for each request. Render a labelled **Maximize** button in the top-right corner when `useDisplayMode().available` holds `fullscreen`, and request it from the button's click or key handler; don't cancel `mousedown` on it, since Claude also needs the view focused. Outside `inline` it becomes **Restore**, which requests `inline`. To open out of the chat with no click, set `preferredDisplayMode: "fullscreen"` on `app.widget`.
+4. **Leave the chat on a click, or open out of it.** Never request a mode on start or from a timer: Claude refuses it, and VS Code opens an editor tab for each request. Render a labelled **Maximize** button in the top-right corner when `useDisplayMode().available` holds `fullscreen`, and request it from the button's click or key handler; don't cancel `mousedown` on it, since Claude also needs the view focused. Outside `inline` it becomes **Restore**, which requests `inline`. To keep the card in the chat until that click, in both hosts, set neither option on `app.widget` (ChatGPT opens full screen a widget that lists both modes with no preference) and pass `displayModes={["inline", "fullscreen"]}` to `WidgetProvider`. To open out of the chat with no click, as the templates do, set `displayModes: ["inline", "fullscreen"]` and `preferredDisplayMode: "fullscreen"` on `app.widget`; Restore is then the way back.
 5. **Respect the safe area.** Use the `--hitch-safe-*` CSS variables (`padding-top: var(--hitch-safe-top, 0px)`) or `useSafeArea()` for padding and for anything `position: fixed`; on Claude mobile a fullscreen card sits under the host's header.
 
 ## Accessibility

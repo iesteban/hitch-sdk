@@ -638,8 +638,15 @@ describe("the game template's server (S7)", () => {
     const { resources } = await client.listResources();
 
     expect(contents[0]?._meta).toEqual({
-      ui: { prefersBorder: false, preferredDisplayMode: "fullscreen" },
-      "openai/ui": { preferredDisplayMode: "fullscreen" },
+      ui: {
+        prefersBorder: false,
+        availableDisplayModes: ["inline", "fullscreen"],
+        preferredDisplayMode: "fullscreen",
+      },
+      "openai/ui": {
+        availableDisplayModes: ["inline", "fullscreen"],
+        preferredDisplayMode: "fullscreen",
+      },
     });
     const entry = resources.find((r) => r.uri === "ui://game/game");
     expect(entry?._meta).toEqual({ ui: { prefersBorder: false } });
