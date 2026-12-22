@@ -1,6 +1,6 @@
 {
   "name": "@hitchapps/sdk",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "description": "SDK for Hitch apps: server (/server) and widget (root, /react) entry points mirroring @modelcontextprotocol/ext-apps.",
   "license": "MIT",
   "repository": {
