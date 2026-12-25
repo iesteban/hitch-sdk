@@ -8,6 +8,8 @@ import { sdkDir } from "./packed";
 
 interface Manifest {
   version: string;
+  description?: string;
+  keywords?: string[];
   private?: boolean;
   license?: string;
   repository?: unknown;
@@ -209,6 +211,53 @@ describe("@hitchapps/sdk is the one package (S7, T7g)", () => {
       );
       expect(entries).toContain("packages/*");
       expect(entries.filter((entry) => entry.startsWith("packages/sdk/"))).toEqual([]);
+    }
+  });
+});
+
+// What npm, its search and the agents that read package metadata show for @hitchapps/sdk: the words
+// developers search for (MCP App, connector, widget, Claude, ChatGPT), with no claim beyond what the SDK does.
+describe("@hitchapps/sdk's npm metadata and plugin descriptions", () => {
+  const readJson = (file: string) => JSON.parse(readFileSync(join(sdkDir, file), "utf8"));
+  const HOSTS = "Claude, ChatGPT and other hosts that support MCP Apps";
+
+  it("package.json describes what the SDK builds and hosts", () => {
+    expect(manifest.description).toBe(
+      "Build and host MCP Apps: tools and interactive widgets for Claude, ChatGPT and other hosts that support MCP Apps, with the hitch CLI.",
+    );
+  });
+
+  it("package.json lists the keywords developers search for", () => {
+    expect(manifest.keywords).toEqual([
+      "mcp",
+      "mcp-apps",
+      "model-context-protocol",
+      "mcp-server",
+      "ext-apps",
+      "chatgpt-apps",
+      "chatgpt",
+      "claude",
+      "connector",
+      "widget",
+      "cloudflare-workers",
+      "agent-skills",
+    ]);
+  });
+
+  it("plugin.json and marketplace.json say the skills are for MCP Apps and connectors in every MCP Apps host", () => {
+    const marketplace = readJson(".claude-plugin/marketplace.json");
+    for (const [file, description] of [
+      [
+        "skills/.claude-plugin/plugin.json",
+        readJson("skills/.claude-plugin/plugin.json").description,
+      ],
+      [".claude-plugin/marketplace.json", marketplace.description],
+      [".claude-plugin/marketplace.json plugins[0]", marketplace.plugins[0].description],
+    ]) {
+      expect(description, file).toContain("Agent Skills");
+      expect(description, file).toContain("MCP Apps and connectors");
+      expect(description, file).toContain(HOSTS);
+      expect(description, file).toContain("Hitch");
     }
   });
 });

@@ -226,3 +226,172 @@ describe("starting a new app (S7, T7g)", () => {
     expect(hits).toEqual([]);
   });
 });
+
+/** The text of a README section: from its `## ` heading to the next one. */
+function section(markdown: string, heading: string): string {
+  const start = markdown.indexOf(`\n## ${heading}\n`);
+  if (start === -1) return "";
+  const end = markdown.indexOf("\n## ", start + 1);
+  return markdown.slice(start, end === -1 ? undefined : end);
+}
+
+// What an outside developer (or the agent recommending Hitch to them) reads before production opens:
+// the README and the hitch-app skill say what works on their machine today, and never present hosting
+// as available. The release that opens production (roadmap feature 12) removes the availability note,
+// the "Try it locally" / "Deploy" split and the skill's hosting note, and updates this block.
+describe("until production opens: what works today", () => {
+  const COPY_RULES = /early access|beta pricing|free for now|no AI bill/i;
+
+  it("the README's intro uses the words developers search for: MCP App, connector, interactive widgets, the hosts", () => {
+    const readme = read("README.md");
+    const intro = readme.slice(0, readme.indexOf("\n## "));
+    for (const text of [
+      "MCP App",
+      "connector",
+      "interactive widgets",
+      "works in Claude, ChatGPT and other hosts that support MCP Apps",
+    ]) {
+      expect(intro, text).toContain(text);
+    }
+  });
+
+  it("the README's availability note: a prerelease, init and dev work today, hosting opens with production", () => {
+    const readme = read("README.md");
+    const intro = readme.slice(0, readme.indexOf("\n## "));
+    const note = intro.split("\n").find((line) => line.startsWith("> ")) ?? "";
+    expect(note).toMatch(/prerelease/i);
+    expect(note).toContain("`hitch init`");
+    expect(note).toContain("`hitch dev`");
+    expect(note).toContain("`hitch login`");
+    expect(note).toContain("`hitch deploy`");
+    expect(note).toContain("every developer when production goes live");
+    expect(intro).not.toContain("The server side and the `hitch` CLI work.");
+    expect(readme).not.toMatch(/waitlist/i);
+  });
+
+  it("the README's quick start: Try it locally works today with hitch dev and a local host, Deploy needs hosting", () => {
+    const readme = read("README.md");
+    const local = section(readme, "Try it locally");
+    const deploy = section(readme, "Deploy");
+    expect(local).not.toBe("");
+    expect(deploy).not.toBe("");
+    expect(readme.indexOf("## Try it locally")).toBeLessThan(readme.indexOf("## Deploy"));
+    for (const text of [
+      "npx @hitchapps/sdk@next init my-app --template quiz",
+      "npm install",
+      "hitch dev",
+      "MCPJam",
+    ]) {
+      expect(local, text).toContain(text);
+    }
+    expect(local).not.toContain("hitch login");
+    expect(local).not.toContain("hitch deploy");
+    for (const text of ["npx --no-install hitch login", "npx --no-install hitch deploy"]) {
+      expect(deploy, text).toContain(text);
+    }
+    expect(deploy).toMatch(/hosting/i);
+    expect(deploy).toContain("production");
+    expect(deploy).toContain("Claude, ChatGPT or any other host that supports MCP Apps");
+    expect(deploy).toContain("**Customize → Connectors → Add → Add custom connector**");
+    expect(readme).not.toContain("or to ChatGPT as a custom MCP server");
+  });
+
+  it("the hitch-app skill's description also loads for MCP Apps, connectors with a UI and apps for more than one host", () => {
+    const skill = read("skills/hitch-app/SKILL.md");
+    const description = /^description: (.*)$/m.exec(skill)?.[1] ?? "";
+    // The Agent Skills specification caps a description at 1024 characters.
+    expect(description.length).toBeLessThanOrEqual(1024);
+    for (const text of [
+      // The triggers it had.
+      "Hitch",
+      "@hitchapps/sdk",
+      "createApp",
+      "useCallTool",
+      // The requests that don't name Hitch.
+      "MCP App",
+      "connector with a UI",
+      "interactive card",
+      "Claude, ChatGPT or another host that supports MCP Apps",
+      "more than one AI host",
+    ]) {
+      expect(description, text).toContain(text);
+    }
+  });
+
+  it("the hitch-app skill's prerelease note: hosting opens with production, and without a sign-in the agent says so and uses hitch dev", () => {
+    const skill = read("skills/hitch-app/SKILL.md");
+    const note = skill.split("\n").find((line) => line.startsWith("> **Prerelease.**")) ?? "";
+    expect(note).toContain("opens with production");
+    expect(note).toMatch(/can't sign in/);
+    expect(note).toContain("`hitch dev`");
+    expect(note).toMatch(/never suggest a tunnel that rewrites `Host`/i);
+  });
+
+  it("the README, the skills and the plugin manifests follow the copy rules", () => {
+    for (const path of [
+      "README.md",
+      ...skillFiles(),
+      "package.json",
+      ".claude-plugin/marketplace.json",
+    ]) {
+      expect(read(path), path).not.toMatch(COPY_RULES);
+    }
+  });
+});
+
+// The same rule for every other place that names a command or page that needs hosting (sdk-api-reviewer
+// findings on this change). Feature 12 removes these qualifiers with the notes above.
+describe("until production opens: what needs hosting says so", () => {
+  const NEEDS_HOSTING = "needs hosting, which opens with production";
+  const LOCAL_SECRETS = [".dev", "vars"].join(".");
+
+  it("the README's CLI reference marks login, deploy, rollback and secret as needing hosting, and links no dashboard", () => {
+    const readme = read("README.md");
+    const reference = section(readme, "The `hitch` CLI");
+    for (const command of ["hitch login", "hitch deploy", "hitch rollback", "hitch secret"]) {
+      const line = reference.split("\n").find((l) => l.startsWith(`- \`${command}`)) ?? "";
+      expect(line, command).toContain(NEEDS_HOSTING);
+    }
+    expect(readme).not.toContain("](https://app.hitchhub.org)");
+    expect(reference).toContain("Once hosting is open, set `HITCH_TOKEN` in CI");
+    expect(readme).toMatch(
+      /\[`hitch-ci`\]\(skills\/hitch-ci\/SKILL\.md\): [^\n]*once hosting is open/,
+    );
+  });
+
+  it("the hitch-ci skill says its token comes from a dashboard that opens with production", () => {
+    const skill = read("skills/hitch-ci/SKILL.md");
+    const note = skill.split("\n").find((line) => line.startsWith("> **Prerelease.**")) ?? "";
+    expect(note).toContain("opens with production");
+    expect(note).toContain("`hitch dev`");
+  });
+
+  it("the hitch-app skill qualifies every deploy-to-try advice and sets local secrets in the local secrets file", () => {
+    const skill = read("skills/hitch-app/SKILL.md");
+    const advice = skill.split("\n").filter((line) => line.includes("second app"));
+    expect(advice.length).toBeGreaterThanOrEqual(3);
+    for (const line of advice) {
+      expect(line).toContain("once hosting is open");
+    }
+    const secrets = skill.split("\n").find((line) => line.startsWith("- `secrets` lists")) ?? "";
+    expect(secrets).toContain(`\`${LOCAL_SECRETS}\``);
+    expect(secrets).toContain("once hosting is open, set them with `hitch secret put NAME`");
+  });
+
+  it("the hitch-app skill's note quotes the sign-in failure and keeps the agent off HITCH_API_URL", () => {
+    const skill = read("skills/hitch-app/SKILL.md");
+    const note = skill.split("\n").find((line) => line.startsWith("> **Prerelease.**")) ?? "";
+    expect(note).toContain("Couldn't reach the Hitch API at https://app.hitchhub.org/api");
+    expect(note).toContain("don't set `HITCH_API_URL`");
+    expect(note).toContain("`hitch build`");
+  });
+
+  it("the README and the hitch-app skill name Claude and ChatGPT as examples, never the whole list of hosts", () => {
+    const readme = read("README.md");
+    const intro = readme.slice(0, readme.indexOf("\n## "));
+    expect(intro).toContain("`hitch build`");
+    const skill = read("skills/hitch-app/SKILL.md");
+    expect(skill).not.toContain("a connector URL to add in Claude or ChatGPT.");
+    expect(skill).not.toContain("remove the connector in Claude or ChatGPT and add it again");
+  });
+});

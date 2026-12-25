@@ -1,24 +1,34 @@
 # @hitchapps/sdk
 
-The SDK for building MCP Apps hosted on [Hitch](https://hitchhub.org): tools, widgets that render inside Claude, ChatGPT and other MCP hosts, per-user storage, and the `hitch` CLI that builds and deploys them.
+The SDK for building an MCP App, a connector with tools and interactive widgets that works in Claude, ChatGPT and other hosts that support MCP Apps, and hosting it on [Hitch](https://hitchhub.org). It comes with per-user storage and the `hitch` CLI that builds and deploys the app.
 
-You write an MCP server with tools, and React widgets that the tools show as interactive cards in the chat. `hitch deploy` builds both and prints the URL of a connector ready to add to Claude or ChatGPT. Hitch runs the app on Cloudflare and, unless the app sets `"auth": "none"`, gives each end user an anonymous identity and their own storage.
+You write an MCP server with tools, and React widgets that the tools show as interactive cards in the chat. `hitch deploy` builds both and prints the URL of a connector ready to add to Claude, ChatGPT or another host. Hitch runs the app on Cloudflare and, unless the app sets `"auth": "none"`, gives each end user an anonymous identity and their own storage.
 
-> **Prerelease.** The SDK is still being implemented. The server side and the `hitch` CLI work.
+> **Prerelease.** The SDK is a prerelease. The local commands, such as `hitch init`, `hitch dev` and `hitch build`, work today, on your machine. Hosting (`hitch login`, `hitch deploy`) is coming: it opens to every developer when production goes live.
 
-## Quick start
+## Try it locally
 
-Create an app from a template (`quiz`, `game` or `form`), sign in and deploy it:
+This works today. Create an app from a template (`quiz`, `game` or `form`) and run it on your machine:
 
 ```sh
 npx @hitchapps/sdk@next init my-app --template quiz
 cd my-app
 npm install
+npx --no-install hitch dev
+```
+
+`hitch dev` prints the app's local URL, `http://127.0.0.1:8787/mcp`. Connect a local MCP host such as MCPJam (`npx @mcpjam/inspector@latest`) to it over Streamable HTTP, call the tools and see their widgets. Claude and ChatGPT can't reach a local URL: see [`hitch dev`](#hitch-dev).
+
+## Deploy
+
+This needs hosting, which opens when production goes live; until then, `hitch login` can't sign you in. From the app folder, sign in and deploy:
+
+```sh
 npx --no-install hitch login
 npx --no-install hitch deploy
 ```
 
-`hitch deploy` prints the app's connector URL, ending in `/mcp`. Add it to Claude as a custom connector (**Customize → Connectors → Add → Add custom connector**), or to ChatGPT as a custom MCP server.
+`hitch deploy` prints the app's connector URL, ending in `/mcp`. Add it to Claude, ChatGPT or any other host that supports MCP Apps; in Claude, as a custom connector (**Customize → Connectors → Add → Add custom connector**).
 
 ## Install
 
@@ -66,12 +76,12 @@ Both are fields of the MCP Apps draft, not of the 2026-01-26 specification. Requ
 The package installs `hitch` into `node_modules/.bin`: run it as `npx --no-install hitch <command>` or from an npm script, in the app folder (the one with `hitch.json`); without `--no-install`, npx fetches the unrelated npm package `hitch` when the local one is missing, and runs it, without asking when there is no terminal.
 
 - `hitch init <folder> --template <quiz|game|form>` creates an app from a template. It is the one command run from the parent folder (or with `.` inside an empty folder); before the SDK is installed, run it as `npx @hitchapps/sdk@next init <folder> --template <quiz|game|form>`. On a terminal it asks for a missing folder or template.
-- `hitch login` signs in with GitHub; `hitch logout` signs out.
+- `hitch login` signs in with GitHub (needs hosting, which opens with production); `hitch logout` signs out.
 - `hitch build [--out-dir <dir>]` builds the app into one Worker module.
 - `hitch dev [--port <port>]` runs the app on this machine (see below).
-- `hitch deploy` builds and deploys the app, and prints the connector URL as its last line; warnings, such as a quota pause, go to stderr.
-- `hitch rollback [deploymentId]` goes back to an earlier deployment. The ID is on the [dashboard](https://app.hitchhub.org)'s Deployments page; without one, it goes back to the version that was live before the current one.
-- `hitch secret <put|list|delete>` manages the app's secrets. `put` reads the value from a hidden prompt or stdin, never from an argument.
+- `hitch deploy` builds and deploys the app, and prints the connector URL as its last line; warnings, such as a quota pause, go to stderr. It needs hosting, which opens with production.
+- `hitch rollback [deploymentId]` goes back to an earlier deployment. The ID is on the Hitch dashboard's Deployments page; without one, it goes back to the version that was live before the current one. It needs hosting, which opens with production.
+- `hitch secret <put|list|delete>` manages a deployed app's secrets. `put` reads the value from a hidden prompt or stdin, never from an argument. It needs hosting, which opens with production; `hitch dev` reads local secrets from a file instead (see below).
 - `hitch skills sync` replaces `.agents/skills/<name>` and `.claude/skills/<name>` in the current folder with this version's skills; local edits to those folders are lost.
 - `hitch --help` prints the help; `hitch --version` prints the version of `@hitchapps/sdk`.
 
@@ -82,19 +92,19 @@ The package installs `hitch` into `node_modules/.bin`: run it as `npx --no-insta
 - **Install Miniflare** first; it is an optional dependency, because its binary is large and `hitch deploy` doesn't need it: `npm install --save-dev miniflare@5.20261208.1` (the oldest version that supports `hitch dev`; `hitch dev` prints the line if it is missing or outdated). Any newer 5.x Miniflare works too, and the optional peer dependency accepts `^5.20261208.1`.
 - **Rebuilds on change.** It watches the app folder (not `.hitch/`, `node_modules/` or `.git/`) and, a moment after you save, rebuilds and reloads the server, then prints `Rebuilt <time>` on stderr. A build that fails prints its error and keeps serving the last good build; a build that builds but fails to load prints the error and goes back to the last good one. Each rebuild restarts `workerd`, so in-memory stores start empty again. It also warns on stderr when the project's `hitch-app` skill is for another SDK version (`hitch skills sync` updates it). After `Rebuilt`, list the tools again in your inspector and run the tool again to see new tools and widget HTML; a request sent during the reload fails. `.dev.vars` and `hitch.json` are read once, when `hitch dev` starts: restart it after changing them.
 - **Connect** a local MCP host such as MCPJam (`npx @mcpjam/inspector@latest`) to that URL (Streamable HTTP). MCPJam connects by default. The MCP Inspector needs Protocol Era `auto` or `modern` (Server Settings, or `--protocol-era modern`); its default, `legacy`, gets `Unsupported protocol version`.
-- **Loopback only.** The server binds `127.0.0.1` and answers requests whose `Host` is loopback; a tunnel gets `403`, so Claude and ChatGPT can't reach it. To try the app in them, deploy it under a second app name. Never make a tunnel rewrite `Host` (ngrok `--host-header=rewrite`, cloudflared `--http-host-header`): that would publish the app as `dev-user`, with your secrets-file values. In-process tests (`app.fetch`) address the app as `http://localhost/mcp`: in development mode any other host gets `403`.
+- **Loopback only.** The server binds `127.0.0.1` and answers requests whose `Host` is loopback; a tunnel gets `403`, so Claude and ChatGPT can't reach it. To try the app in them, deploy it under a second app name, once hosting opens. Never make a tunnel rewrite `Host` (ngrok `--host-header=rewrite`, cloudflared `--http-host-header`): that would publish the app as `dev-user`, with your secrets-file values. In-process tests (`app.fetch`) address the app as `http://localhost/mcp`: in development mode any other host gets `403`.
 - **Anyone on localhost is `dev-user`.** Every request is the user `dev-user`, and only pages served from `localhost` or `127.0.0.1` (another local dev server) and processes on this machine can call the local app, with the values of `.dev.vars`. Don't run `hitch dev` with secrets you wouldn't hand to those.
 - **Secrets** come from a `.dev.vars` file in the app folder (`NAME=value`, never committed; add it to `.gitignore`). Names starting with `HITCH_` are refused. `ctx.log` redacts these values.
 - **What a local run doesn't reproduce:** the gateway's sign-in (`ctx.user` is `dev-user`, also for an `"auth": "none"` app), per-user storage (stores are in memory and start empty each run), quotas, and these: everyone is `dev-user`, so per-user and shared stores look alike; CPU, memory and subrequest limits aren't enforced; `fetch` reaches `localhost` and private addresses (a deployed Worker can't fetch IP addresses directly); and `request.cf` holds placeholder values.
 
-In CI, set `HITCH_TOKEN` to a CI token from the dashboard's Account page instead of running `hitch login`. Store it as an encrypted CI secret (in GitHub Actions, a repository secret), never in a file or a workflow. Leave `HITCH_API_URL` unset: it points the CLI at another Hitch deployment, for the Hitch team's own testing, and the CLI sends your token there.
+Once hosting is open, set `HITCH_TOKEN` in CI to a CI token from the dashboard's Account page instead of running `hitch login`. Store it as an encrypted CI secret (in GitHub Actions, a repository secret), never in a file or a workflow. Leave `HITCH_API_URL` unset: it points the CLI at another Hitch deployment, for the Hitch team's own testing, and the CLI sends your token there.
 
 ## Skills for coding agents
 
 The package ships [Agent Skills](https://agentskills.io) that teach a coding agent how to build on Hitch:
 
 - [`hitch-app`](skills/hitch-app/SKILL.md): tools, widgets, storage, secrets, accessibility and `hitch.json`;
-- [`hitch-ci`](skills/hitch-ci/SKILL.md): deploying from GitHub Actions with a CI token.
+- [`hitch-ci`](skills/hitch-ci/SKILL.md): deploying from GitHub Actions with a CI token, once hosting is open.
 
 `hitch init` copies them into `.agents/skills/` and `.claude/skills/`. After you upgrade the SDK, run `hitch skills sync` to update them. Each skill records the SDK version it was written for.
 

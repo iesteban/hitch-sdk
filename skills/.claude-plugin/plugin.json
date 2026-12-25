@@ -1,7 +1,7 @@
 {
   "name": "hitch",
-  "version": "0.1.0-alpha.2",
-  "description": "Agent Skills for building MCP Apps on Hitch with @hitchapps/sdk.",
+  "version": "0.1.0-alpha.3",
+  "description": "Agent Skills for building MCP Apps and connectors that run in Claude, ChatGPT and other hosts that support MCP Apps, hosted on Hitch.",
   "author": { "name": "Hitch" },
   "license": "MIT",
   "repository": "https://github.com/iesteban/hitch-sdk",

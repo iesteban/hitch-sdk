@@ -2,10 +2,12 @@
 name: hitch-ci
 description: Deploy a Hitch app from CI with a CI token - writes the GitHub Actions workflow that runs `npx --no-install hitch deploy` with HITCH_TOKEN from a repository secret. Use when the user wants to deploy to Hitch automatically on push, from GitHub Actions or another CI.
 metadata:
-  hitch-sdk-version: "0.1.0-alpha.2"
+  hitch-sdk-version: "0.1.0-alpha.3"
 ---
 
 # Deploy a Hitch app from CI
+
+> **Prerelease.** Hosting, and the dashboard where CI tokens are created, opens with production. Until then the developer can't create a token or deploy: say so plainly, and run and test the app locally with `hitch dev` instead.
 
 A CI token lets a pipeline run `hitch deploy` without a person signing in.
 

@@ -1,7 +1,21 @@
 {
   "name": "@hitchapps/sdk",
-  "version": "0.1.0-alpha.2",
-  "description": "SDK for Hitch apps: server (/server) and widget (root, /react) entry points mirroring @modelcontextprotocol/ext-apps.",
+  "version": "0.1.0-alpha.3",
+  "description": "Build and host MCP Apps: tools and interactive widgets for Claude, ChatGPT and other hosts that support MCP Apps, with the hitch CLI.",
+  "keywords": [
+    "mcp",
+    "mcp-apps",
+    "model-context-protocol",
+    "mcp-server",
+    "ext-apps",
+    "chatgpt-apps",
+    "chatgpt",
+    "claude",
+    "connector",
+    "widget",
+    "cloudflare-workers",
+    "agent-skills"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
