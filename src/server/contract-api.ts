@@ -134,6 +134,12 @@ export const deployResponseSchema = z.object({
    * doesn't break an older CLI.
    */
   quotaPause: z.object({ quota: z.string(), until: z.number() }).optional(),
+  /**
+   * Present only when this deploy left another of the account's apps paused because it used its
+   * share of this month's requests: `app` is its name and `until` when it comes back (epoch
+   * milliseconds).
+   */
+  sharePause: z.object({ app: z.string(), until: z.number() }).optional(),
 });
 export type DeployResponse = z.infer<typeof deployResponseSchema>;
 
@@ -142,7 +148,10 @@ export const rollbackRequestSchema = z.strictObject({
   deploymentId: deploymentIdSchema.optional(),
 });
 export type RollbackRequest = z.infer<typeof rollbackRequestSchema>;
-/** The answer to a rollback: the deploy answer, the deployment it came from and the live auth mode. */
+/**
+ * The answer to a rollback: the deploy answer, the deployment it came from and the live auth mode.
+ * A rollback never makes another app live, so it never carries `sharePause`.
+ */
 export const rollbackResponseSchema = deployResponseSchema.extend({
   rolledBackTo: deploymentIdSchema,
   auth: z.string().regex(/^[a-z]{1,16}$/),

@@ -540,3 +540,36 @@ describe("contract: the deploy response's quotaPause and the app_limit code (quo
     }
   });
 });
+
+describe("contract: the deploy response's sharePause (abuse T38, S17)", () => {
+  const base = { url: "https://a.hitch.example/mcp", deploymentId: "d1", previousAuth: null };
+  const sharePause = { app: "first-app", until: Date.UTC(2027, 0, 1) };
+
+  it("a deploy answer without sharePause still parses", () => {
+    const parsed = api.deployResponseSchema.parse(base);
+    expect(parsed).toEqual(base);
+    expect("sharePause" in parsed).toBe(false);
+  });
+
+  it("keeps sharePause { app, until }", () => {
+    expect(api.deployResponseSchema.parse({ ...base, sharePause })).toEqual({
+      ...base,
+      sharePause,
+    });
+  });
+
+  it("refuses a sharePause whose app or until is missing, or app isn't a string or until a number", () => {
+    const bad = [
+      { app: 1, until: sharePause.until },
+      { app: "first-app", until: "2027-01-01T00:00:00.000Z" },
+      { app: "first-app" },
+      { until: sharePause.until },
+      null,
+    ];
+    for (const value of bad) {
+      expect(api.deployResponseSchema.safeParse({ ...base, sharePause: value }).success).toBe(
+        false,
+      );
+    }
+  });
+});

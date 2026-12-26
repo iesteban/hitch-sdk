@@ -604,3 +604,79 @@ describe("hitch deploy: the quota pause warning (quotas T4b, S5)", () => {
     expect(r.calls).toHaveLength(1);
   });
 });
+
+describe("hitch deploy: the share pause warning (abuse T38, S17)", () => {
+  // The start of the next UTC month, still the previous month in the Americas.
+  const UNTIL = Date.UTC(2027, 0, 1);
+  // Another app than the one being deployed ("hello"): the name must come from the answer.
+  const sharePause = { app: "first-app", until: UNTIL };
+  const answer = (extra: Record<string, unknown>) => () =>
+    jsonResponse(201, {
+      url: URL_OUT,
+      deploymentId: "dep-1",
+      previousAuth: null,
+      ...extra,
+    });
+  // Confirmed copy (L21): the paused app, then the app just deployed ("hello").
+  const SHARE_WARNING =
+    "Warning: first-app is paused until 2027-01-01 00:00 UTC because it used its share of this month's requests. Deleting hello doesn't lift it; it comes back on its own then.";
+
+  let tz: string | undefined;
+  beforeEach(() => {
+    tz = process.env.TZ;
+    process.env.TZ = "America/Los_Angeles";
+  });
+  afterEach(() => {
+    if (tz === undefined) delete process.env.TZ;
+    else process.env.TZ = tz;
+  });
+
+  it("hitch deploy prints a warning naming the paused app and the date when the answer carries sharePause, and exits 0", async () => {
+    const r = await deploy(answer({ sharePause }));
+
+    expect(r.code).toBe(0);
+    expect(r.err.trimEnd().split("\n")).toEqual([SHARE_WARNING]);
+    expect(r.out).not.toContain("Warning");
+    expect(r.out.trimEnd().split("\n").at(-1)).toBe(URL_OUT);
+    expect(r.out.split("\n")).toHaveLength(3);
+    expect(r.calls).toHaveLength(1);
+  });
+
+  it("prints the share pause warning beside the quota pause warning when the answer carries both", async () => {
+    const quotaPause = { quota: "requests", until: UNTIL };
+
+    const r = await deploy(answer({ quotaPause, sharePause }));
+
+    expect(r.code).toBe(0);
+    const lines = r.err.trimEnd().split("\n");
+    expect(lines).toHaveLength(2);
+    expect(lines).toContain(SHARE_WARNING);
+    expect(lines).toContainEqual(
+      expect.stringMatching(/^Warning: this account's apps are paused until 2027-01-01 00:00 UTC /),
+    );
+    expect(r.out.trimEnd().split("\n").at(-1)).toBe(URL_OUT);
+  });
+
+  it("prints a sharePause app that isn't a valid app name quoted and escaped, never raw, and exits 0", async () => {
+    // An ANSI clear-screen, a newline and a bidi override: each would act on the terminal if raw.
+    const app = "evil\u001b[2J\nname\u202e";
+
+    const r = await deploy(answer({ sharePause: { app, until: UNTIL } }));
+
+    expect(r.code).toBe(0);
+    const escaped = String.raw`"evil\u001b[2J\nname\u{202e}"`;
+    expect(r.err).toBe(`${SHARE_WARNING.replace("first-app", () => escaped)}\n`);
+    expect(r.err).not.toContain("\u001b");
+    expect(r.err).not.toContain("\u202e");
+    expect(r.out.trimEnd().split("\n").at(-1)).toBe(URL_OUT);
+  });
+
+  it("a deploy answer without sharePause prints no share warning and the same output", async () => {
+    const r = await deploy(() => created());
+
+    expect(r.code).toBe(0);
+    expect(r.err).toBe("");
+    expect(r.out.trimEnd().split("\n").at(-1)).toBe(URL_OUT);
+    expect(r.out.split("\n")).toHaveLength(3);
+  });
+});
