@@ -18,6 +18,11 @@ Whose data this is: submissions are each user's own, in `ctx.user.store`, newest
 npm install
 npm run dev                   # http://127.0.0.1:8787/mcp, for a local inspector
 npm run typecheck
+```
+
+Deploying needs hosting, which opens with production:
+
+```sh
 npx --no-install hitch login  # once per machine, from the app folder
 npm run deploy
 ```

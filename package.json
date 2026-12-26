@@ -1,6 +1,6 @@
 {
   "name": "@hitchapps/sdk",
-  "version": "0.1.0-alpha.3",
+  "version": "0.1.0-alpha.4",
   "description": "Build and host MCP Apps: tools and interactive widgets for Claude, ChatGPT and other hosts that support MCP Apps, with the hitch CLI.",
   "keywords": [
     "mcp",

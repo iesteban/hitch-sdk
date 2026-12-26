@@ -118,7 +118,7 @@ export async function init(io: InitIo, deps: CreateDeps, args: readonly string[]
       throw new CliError(`${outcome.dir} is a file, not a folder. Choose another folder.`);
     case "created":
       io.stdout.write(
-        `Created ${outcome.name} from the ${outcome.template} template in ${outcome.dir}.\n\nNext steps:\n${cdStep(dir)}  npm install\n  npm run dev                   # hitch dev: the app at http://127.0.0.1:8787/mcp\n  npx --no-install hitch login  # once per machine, from the app folder\n  npm run deploy                # hitch deploy\n\nThe hitch-app and hitch-ci skills are in .agents/skills and .claude/skills: your coding agent reads them.\n`,
+        `Created ${outcome.name} from the ${outcome.template} template in ${outcome.dir}.\n\nNext steps:\n${cdStep(dir)}  npm install\n  npm run dev                   # hitch dev: the app at http://127.0.0.1:8787/mcp\n\nDeploying needs hosting, which opens with production:\n  npx --no-install hitch login  # once per machine, from the app folder\n  npm run deploy                # hitch deploy\n\nThe hitch-app and hitch-ci skills are in .agents/skills and .claude/skills: your coding agent reads them.\n`,
       );
   }
 }

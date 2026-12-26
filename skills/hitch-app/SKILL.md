@@ -2,7 +2,7 @@
 name: hitch-app
 description: Build an MCP App to host on Hitch with @hitchapps/sdk - tools, widgets (interactive cards inside Claude, ChatGPT and other hosts that support MCP Apps), per-user storage, secrets, widget accessibility and the hitch.json manifest. Use when creating, extending or reviewing an app for Hitch, writing the platform's templates or examples, or answering how to do something with @hitchapps/sdk (createApp, app.tool, app.widget, ctx, WidgetProvider, useToolResult, useCallTool). Also use when asked to build an MCP App, a connector with a UI, an interactive card for Claude, ChatGPT or another host that supports MCP Apps, or an app that must work in more than one AI host.
 metadata:
-  hitch-sdk-version: "0.1.0-alpha.3"
+  hitch-sdk-version: "0.1.0-alpha.4"
 ---
 
 # Building an app on Hitch

@@ -1,6 +1,6 @@
 {
   "name": "hitch",
-  "version": "0.1.0-alpha.3",
+  "version": "0.1.0-alpha.4",
   "description": "Agent Skills for building MCP Apps and connectors that run in Claude, ChatGPT and other hosts that support MCP Apps, hosted on Hitch.",
   "author": { "name": "Hitch" },
   "license": "MIT",

@@ -378,6 +378,16 @@ describe("until production opens: what needs hosting says so", () => {
     expect(secrets).toContain("once hosting is open, set them with `hitch secret put NAME`");
   });
 
+  it("the templates' READMEs say that deploying needs hosting, between npm run dev and the deploy steps", () => {
+    for (const name of ["quiz", "game", "form"]) {
+      const readme = read(`templates/${name}/README.md`);
+      const note = readme.indexOf("\nDeploying needs hosting, which opens with production:\n");
+      expect(note, name).toBeGreaterThan(readme.indexOf("npm run dev"));
+      expect(note, name).toBeLessThan(readme.indexOf("npx --no-install hitch login"));
+      expect(note, name).toBeLessThan(readme.indexOf("npm run deploy"));
+    }
+  });
+
   it("the hitch-app skill's note quotes the sign-in failure and keeps the agent off HITCH_API_URL", () => {
     const skill = read("skills/hitch-app/SKILL.md");
     const note = skill.split("\n").find((line) => line.startsWith("> **Prerelease.**")) ?? "";

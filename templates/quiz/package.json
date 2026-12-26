@@ -10,7 +10,7 @@
     "typecheck": "tsc -p tsconfig.server.json && tsc -p tsconfig.widget.json"
   },
   "dependencies": {
-    "@hitchapps/sdk": "0.1.0-alpha.3",
+    "@hitchapps/sdk": "0.1.0-alpha.4",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

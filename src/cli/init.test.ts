@@ -313,6 +313,19 @@ describe("hitch init, through run() (T7g, S7)", () => {
     expect(r.out).not.toMatch(/npx hitch/);
   });
 
+  it("says that deploying needs hosting, which opens with production, between hitch dev and the deploy steps", async () => {
+    // Until production opens (roadmap feature 12), which removes this line and this test.
+    const cwd = fresh();
+
+    const r = await init(cwd, ["my-quiz", "--template", "quiz"]);
+
+    expect(r.code).toBe(0);
+    const note = r.out.indexOf("\nDeploying needs hosting, which opens with production:\n");
+    expect(note).toBeGreaterThan(r.out.indexOf("  npm run dev"));
+    expect(note).toBeLessThan(r.out.indexOf("npx --no-install hitch login"));
+    expect(note).toBeLessThan(r.out.indexOf("npm run deploy"));
+  });
+
   it("quotes the cd path when it has a space, and leaves cd out for the current folder", async () => {
     const cwd = fresh();
     const spaced = await init(cwd, ["with space/my-quiz", "--template", "quiz"]);
