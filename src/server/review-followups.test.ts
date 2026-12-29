@@ -118,7 +118,7 @@ describe("a tool that throws a value that can't be turned into a string", () => 
     expect(out.content[0]?.text).toMatch(/^Tool `boom` failed \(request r_[0-9a-f-]+\)$/);
     const lines = errors.mock.calls
       .map(([line]) => String(line))
-      .filter((line) => line.includes('"hitch":1'));
+      .filter((line) => line.includes('"type":"log"'));
     expect(lines).toHaveLength(1);
     expect(JSON.parse(lines[0] ?? "{}")).toMatchObject({
       level: "error",
@@ -135,7 +135,7 @@ describe("a tool that throws a value that can't be turned into a string", () => 
     });
     const client = await connect(app);
     await client.callTool({ name: "boom", arguments: {} });
-    const line = errors.mock.calls.map(([l]) => String(l)).find((l) => l.includes('"hitch":1'));
+    const line = errors.mock.calls.map(([l]) => String(l)).find((l) => l.includes('"type":"log"'));
     expect(JSON.parse(line ?? "{}")).toMatchObject({ message: "plain failure" });
   });
 });

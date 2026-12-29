@@ -147,6 +147,8 @@ Rules for `app.tool`:
 | `ctx.env` | the Worker's env: the secrets (`ctx.env.OPENAI_API_KEY`), frozen. Hitch's internal `HITCH_*` bindings are hidden. |
 | `ctx.log` | `debug`/`info`/`warn`/`error(message, fields?)`; one JSON line per call. A deployed app redacts every secret listed at its last deploy, whatever its length; any `ctx.env` string of 6+ characters is always replaced with `[REDACTED]` too (in development, only that rule). Transformed values, numbers and object keys are not redacted, so never log secrets or personal data. |
 
+The SDK also writes one `tool_call` line for each tool call that reaches your handler, the source of the app's tool history: tool, duration, status (`ok`, `tool_error`, `quota`, `error`) and anonymous user, never arguments or results. You don't write it. Calls a widget makes with `callServerTool`, app-only tools included, are recorded too; the line doesn't say whether the model or a widget made the call. The duration counts the time spent waiting on I/O (stores, `fetch`), because the Workers clock doesn't move during computation. A call with invalid input, or to an unknown tool, never reaches your handler and isn't recorded. It is written with `console.info` (`console.error` for `error`), so it shows up in `hitch dev`; a test that counts `ctx.log` lines should filter on `"type":"log"`.
+
 State lives in the stores, never in module-level variables: Workers don't keep memory between requests. When the account is over its storage quota, `store.set` throws `StorageQuotaExceededError` (import it from `@hitchapps/sdk/server`). Let it through and the model sees "Storage limit reached for this app", or catch it to answer differently; `delete` always works.
 
 ## Widgets

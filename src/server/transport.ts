@@ -17,7 +17,9 @@ import {
 } from "@modelcontextprotocol/server";
 import type { ExecutionContextLike } from "../core/types";
 import { isDevelopmentRequest, resolveContext } from "./context";
+import type { ToolCallLine, ToolCallStatus } from "./contract";
 import { loopbackPreflight, rejectNonLoopback, withLoopbackCors } from "./dev-http";
+import { writeSdkLine } from "./log";
 import { createMemoryStorage, StorageQuotaExceededError } from "./store";
 import type { Context, RegisteredTool, WidgetDefinition } from "./tool";
 import { ToolError } from "./tool";
@@ -52,19 +54,49 @@ function errorResult(text: string): CallToolResult {
   return { isError: true, content: [{ type: "text", text }] };
 }
 
-/** Runs the handler and maps its result and failures to the MCP wire (docs/sdk-design.md §10). */
+/**
+ * Writes the call's `tool_call` line. Nothing in it is redacted: the tool name is public in
+ * `tools/list`, and the IDs come from the platform.
+ */
+function writeToolCallLine(
+  { requestId, userId }: RequestState,
+  tool: string,
+  status: ToolCallStatus,
+  durationMs: number,
+): void {
+  const line: ToolCallLine = {
+    hitch: 1,
+    type: "tool_call",
+    requestId,
+    tool,
+    durationMs,
+    status,
+    ...(userId !== undefined && { userId }),
+  };
+  writeSdkLine(status === "error" ? "error" : "info", JSON.stringify(line));
+}
+
+/**
+ * Runs the handler, maps its result and failures to the MCP wire (docs/sdk-design.md §10) and writes
+ * one `tool_call` line, whatever the outcome.
+ */
 async function callTool(
   name: string,
   tool: RegisteredTool,
   input: unknown,
-  ctx: Context,
+  state: RequestState,
 ): Promise<CallToolResult> {
+  const { ctx } = state;
+  const startedAt = Date.now();
+  // Every path that doesn't say otherwise is a failure, an invalid `output` included.
+  let status: ToolCallStatus = "error";
   const generic = errorResult(`Tool \`${name}\` failed (request ${ctx.requestId})`);
   try {
     const result = await tool.handler(input as never, ctx);
     const content: CallToolResult["content"] = [{ type: "text", text: result.text }];
     const { output } = tool.definition;
     if (output === undefined) {
+      status = "ok";
       return { content, ...(result.data !== undefined && { structuredContent: result.data }) };
     }
     // McpServer's own output check would leak schema details to the client, so validate here, and
@@ -72,10 +104,15 @@ async function callTool(
     if (result.data === undefined) return generic;
     const parsed = output.safeParse(result.data);
     if (!parsed.success) return generic;
+    status = "ok";
     return { content, structuredContent: parsed.data };
   } catch (error) {
-    if (error instanceof ToolError) return errorResult(error.message);
+    if (error instanceof ToolError) {
+      status = "tool_error";
+      return errorResult(error.message);
+    }
     if (error instanceof StorageQuotaExceededError) {
+      status = "quota";
       ctx.log.warn(
         "StorageQuotaExceededError: a store write went over the quota; the model sees the quota message",
         {
@@ -92,12 +129,17 @@ async function callTool(
       ...(cause?.stack !== undefined && { stack: cause.stack }),
     });
     return generic;
+  } finally {
+    writeToolCallLine(state, name, status, Date.now() - startedAt);
   }
 }
 
 /** What one request needs to build its server. */
 interface RequestState {
   ctx: Context;
+  /** The `tool_call` line's IDs, copied before any handler runs: a handler can write to `ctx`. */
+  requestId: string;
+  userId: string | undefined;
   widgets: readonly WidgetResource[];
   /** False only for a `tools/list` from a client that can't show widgets. */
   listAppOnly: boolean;
@@ -137,10 +179,8 @@ async function mayListAppOnly(request: Request): Promise<boolean> {
 }
 
 // The tool list depends on the client's capabilities, so a tools/list cache hint must stay private.
-function buildServer(
-  options: TransportOptions,
-  { ctx, widgets, listAppOnly }: RequestState,
-): McpServer {
+function buildServer(options: TransportOptions, state: RequestState): McpServer {
+  const { widgets, listAppOnly } = state;
   const server = new McpServer(
     { name: options.name, version: options.version ?? assets.buildId },
     // The tool list is fixed per deployment, so no list_changed notifications are ever sent.
@@ -165,7 +205,7 @@ function buildServer(
       ...(definition.output !== undefined && { outputSchema: definition.output }),
     };
     const meta = toolMeta(options.name, tool, served);
-    const callback = (input: unknown) => callTool(name, tool, input, ctx);
+    const callback = (input: unknown) => callTool(name, tool, input, state);
     if (meta?.ui.resourceUri !== undefined) {
       registerAppTool(server, name, { ...config, _meta: meta }, callback);
     } else {
@@ -213,7 +253,13 @@ export function createFetchHandler(options: TransportOptions) {
     const checks = checkWidgets(env);
     if (!checks.ok) return cors(new Response(checks.message, { status: checks.status }));
     const listAppOnly = await mayListAppOnly(request);
-    states.set(request, { ctx: resolved.ctx, widgets: checks.resources, listAppOnly });
+    states.set(request, {
+      ctx: resolved.ctx,
+      requestId: resolved.ctx.requestId,
+      userId: resolved.ctx.user?.id,
+      widgets: checks.resources,
+      listAppOnly,
+    });
     const response = await handler.fetch(request);
     return cors(response);
   };

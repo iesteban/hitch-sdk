@@ -74,7 +74,7 @@ function spyConsole() {
 /** The hitch log lines a console method received (ignores unrelated output). */
 function hitchLines(spy: { mock: { calls: unknown[][] } }) {
   return spy.mock.calls.filter(
-    (args) => typeof args[0] === "string" && args[0].includes('"hitch"'),
+    (args) => typeof args[0] === "string" && args[0].includes('"type":"log"'),
   );
 }
 

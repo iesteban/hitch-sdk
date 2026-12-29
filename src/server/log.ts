@@ -1,6 +1,6 @@
 // `ctx.log` and `ctx.env` (docs/sdk-design.md §3.3, §3.4, §9; ADR 0020 D5).
 import type { JsonObject } from "../core/types";
-import { decodeSecretNames, HITCH_BINDINGS } from "./contract";
+import { decodeSecretNames, HITCH_BINDINGS, type LogLevel } from "./contract";
 
 type LogMethod = (message: string, fields?: JsonObject) => void;
 
@@ -15,7 +15,9 @@ const REDACTED = "[REDACTED]";
 // Shorter values would redact ordinary words, so they are not treated as secrets (D5).
 const MIN_SECRET_LENGTH = 6;
 const UNSERIALIZABLE = "[unserializable]";
-const LEVELS = ["debug", "info", "warn", "error"] as const;
+/** A console wrapper carries the method it replaced under this key. */
+const ORIGINAL: unique symbol = Symbol("hitch.console.original");
+type ConsoleMethod = ((...data: unknown[]) => void) & { [ORIGINAL]?: (...data: unknown[]) => void };
 
 /** The Worker env without any `HITCH_*` key, frozen. Not a security boundary (ADR 0020). */
 export function buildEnv(env: unknown): Readonly<Record<string, unknown>> {
@@ -84,10 +86,24 @@ function redactValue(
   return value;
 }
 
+/**
+ * Writes one of the SDK's own lines through the `console` method of `level`, past any console
+ * wrapper, so its JSON envelope is never rewritten. A console that throws loses the line: logging
+ * never changes what the app does.
+ */
+export function writeSdkLine(level: LogLevel, text: string): void {
+  try {
+    const method: ConsoleMethod = console[level];
+    (method[ORIGINAL] ?? method).call(console, text);
+  } catch {
+    // Nowhere left to report it.
+  }
+}
+
 /** A logger writing one JSON line per call through the matching `console` method. */
 export function createLogger(requestId: string, secrets: readonly string[]): Logger {
   const write =
-    (level: (typeof LEVELS)[number]) =>
+    (level: LogLevel) =>
     (message: string, fields?: JsonObject): void => {
       const line = (redacted: unknown) =>
         JSON.stringify({
@@ -105,7 +121,7 @@ export function createLogger(requestId: string, secrets: readonly string[]): Log
         // A cycle or a BigInt in the fields: logging never throws.
         text = line(UNSERIALIZABLE);
       }
-      console[level](text);
+      writeSdkLine(level, text);
     };
   return { debug: write("debug"), info: write("info"), warn: write("warn"), error: write("error") };
 }

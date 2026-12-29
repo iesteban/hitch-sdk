@@ -1,5 +1,6 @@
 // The platform contract (docs/sdk-design.md §5.1, §7). Imported by platform code too (ADR 0013), so it
 // stays free of Workers and DOM globals.
+import type { JsonValue } from "../core/types";
 
 /** Name of the build-provided virtual module that default-exports the {@link AssetMap}. */
 export const ASSET_MAP_MODULE = "virtual:hitch/assets";
@@ -292,4 +293,94 @@ export function decodeSecretNames(value: string): string[] {
     throw new TypeError(message);
   }
   return parsed;
+}
+
+/** The levels of a `ctx.log` line, each named like the `console` method that writes it. */
+export const LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
+export type LogLevel = (typeof LOG_LEVELS)[number];
+
+/** How a tool call ended: a result, a `ToolError`, the storage quota, or any other failure. */
+export const TOOL_CALL_STATUSES = ["ok", "tool_error", "quota", "error"] as const;
+export type ToolCallStatus = (typeof TOOL_CALL_STATUSES)[number];
+
+/** The line the SDK writes for a `ctx.log` call. */
+export type LogLine = {
+  hitch: 1;
+  type: "log";
+  requestId: string;
+  level: LogLevel;
+  message: string;
+  fields?: JsonValue;
+};
+
+/**
+ * The line the SDK writes for each tool call that reaches its handler: never arguments or results.
+ * The app can write the same JSON itself, so `requestId` and `userId` in a parsed line are claims by
+ * the app, never identity.
+ */
+export type ToolCallLine = {
+  hitch: 1;
+  type: "tool_call";
+  requestId: string;
+  tool: string;
+  durationMs: number;
+  status: ToolCallStatus;
+  /** Absent when the app has no `ctx.user`. */
+  userId?: string;
+};
+
+/** A line the SDK writes to the console: a `ctx.log` call or a tool call. */
+export type HitchLogLine = LogLine | ToolCallLine;
+
+const isOneOf = <T extends string>(values: readonly T[], value: unknown): value is T =>
+  (values as readonly unknown[]).includes(value);
+
+/**
+ * Reads one console string as a line of the SDK; null for anything else. The line returned holds
+ * only the keys its type declares. It checks the shape, not the author: an app can write the same
+ * JSON itself.
+ */
+export function parseHitchLine(text: string): HitchLogLine | null {
+  let line: unknown;
+  try {
+    line = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof line !== "object" || line === null) return null;
+  const { hitch, type, requestId, level, message, fields, tool, durationMs, status, userId } =
+    line as Record<string, unknown>;
+  if (hitch !== 1 || typeof requestId !== "string") return null;
+  if (type === "log") {
+    if (!isOneOf(LOG_LEVELS, level) || typeof message !== "string") return null;
+    return {
+      hitch,
+      type,
+      requestId,
+      level,
+      message,
+      // Parsed from JSON, so any value present is a JSON value.
+      ...(fields !== undefined && { fields: fields as JsonValue }),
+    };
+  }
+  if (
+    type !== "tool_call" ||
+    typeof tool !== "string" ||
+    typeof durationMs !== "number" ||
+    !Number.isFinite(durationMs) ||
+    durationMs < 0 ||
+    !isOneOf(TOOL_CALL_STATUSES, status) ||
+    (userId !== undefined && typeof userId !== "string")
+  ) {
+    return null;
+  }
+  return {
+    hitch,
+    type,
+    requestId,
+    tool,
+    durationMs,
+    status,
+    ...(userId !== undefined && { userId }),
+  };
 }

@@ -64,7 +64,7 @@ function spyConsole() {
 }
 function hitchLines(spy: { mock: { calls: unknown[][] } }) {
   return spy.mock.calls
-    .filter((a) => typeof a[0] === "string" && a[0].includes('"hitch"'))
+    .filter((a) => typeof a[0] === "string" && a[0].includes('"type":"log"'))
     .map((a) => a[0] as string);
 }
 
