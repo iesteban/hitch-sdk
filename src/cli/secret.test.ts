@@ -577,3 +577,59 @@ describe("hitch secret --help (H13)", () => {
     },
   );
 });
+
+describe("hitch secret put: a short value (S12)", () => {
+  const WARNING = `Warning: the value for ${NAME} is shorter than 4 characters. Hitch replaces secret values with [REDACTED] in your app's logs, so a value this short makes every log line that contains it hard to read.\n`;
+
+  /** Asserts that `value` was sent as it is and the command succeeded, with `err` on stderr. */
+  const expectSet = (r: Awaited<ReturnType<typeof secret>>, value: string, err: string) => {
+    expect(r.err).toBe(err);
+    expect(r.out).toBe(`Set ${NAME}.\n`);
+    expect(r.code).toBe(0);
+    expect(r.calls).toHaveLength(1);
+    expect(r.calls[0]?.init.method).toBe("PUT");
+    expect(body(r.calls[0])).toEqual({ name: NAME, value });
+  };
+
+  it("a value under 4 characters warns on stderr, naming the secret, and is still set", async () => {
+    // The pipe's trailing newline isn't part of the value, so it doesn't count.
+    expectSet(await secret(["put", NAME], { stdin: piped("abc\n") }), "abc", WARNING);
+    expectSet(await secret(["put", NAME], { stdin: piped("a") }), "a", WARNING);
+    expectSet(await secret(["put", NAME], { tty: { answer: "abc" } }), "abc", WARNING);
+
+    // The warning comes before the request, so a refusal by the API doesn't lose it.
+    const refused = await secret(["put", NAME], {
+      stdin: piped("abc"),
+      respond: () => apiError(400, "undeclared_secret", "Deploy again."),
+    });
+    expect(refused.code).toBe(1);
+    expect(refused.out).toBe("");
+    expect(refused.err.startsWith(WARNING)).toBe(true);
+    expect(refused.err).toContain("Deploy again.");
+  });
+
+  it("an empty value gets only its refusal, never the warning", async () => {
+    for (const io of [{ stdin: piped() }, { stdin: piped("\n") }, { tty: { answer: "" } }]) {
+      const r = await secret(["put", NAME], io);
+      expect(r.code).toBe(1);
+      expect(r.calls).toHaveLength(0);
+      expect(r.out).toBe("");
+      expect(r.err).toContain("1 to 5120 bytes");
+      expect(r.err).not.toContain("Warning:");
+    }
+  });
+
+  it("a 4-character value doesn't warn", async () => {
+    expectSet(await secret(["put", NAME], { stdin: piped("abcd\n") }), "abcd", "");
+    expectSet(await secret(["put", NAME], { tty: { answer: "abcd" } }), "abcd", "");
+  });
+
+  it("characters are counted as code points, so 4 emoji don't warn", async () => {
+    const four = "😀".repeat(4);
+    expectSet(await secret(["put", NAME], { stdin: piped(four) }), four, "");
+
+    // 2 emoji are 4 UTF-16 units and 8 bytes, but 2 code points: they warn.
+    const two = "😀".repeat(2);
+    expectSet(await secret(["put", NAME], { stdin: piped(two) }), two, WARNING);
+  });
+});

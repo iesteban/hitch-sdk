@@ -35,6 +35,11 @@ Commands:
 const MAX_VALUE_BYTES = 5120;
 /** What a pipe is read up to: the value plus a `\r\n`; past it the value is too long anyway. */
 const PIPE_LIMIT = MAX_VALUE_BYTES + 2;
+/** A value with fewer characters (code points) than this is set, with a warning. */
+const SHORT_VALUE_CHARS = 4;
+
+const shortValueWarning = (name: string) =>
+  `Warning: the value for ${name} is shorter than ${SHORT_VALUE_CHARS} characters. Hitch replaces secret values with [REDACTED] in your app's logs, so a value this short makes every log line that contains it hard to read.\n`;
 
 /** What the developer should do instead of putting a value in the command line. */
 const VALUE_HINT =
@@ -161,6 +166,7 @@ export async function secret(
   checkSize(name as string, Buffer.byteLength(value));
   const request = secretPutRequestSchema.safeParse({ name, value });
   if (!request.success) throw new CliError(request.error.issues[0]?.message ?? "Bad secret.");
+  if ([...value].length < SHORT_VALUE_CHARS) io.stderr.write(shortValueWarning(name as string));
   await callApi(io, API_ENDPOINTS.secretPut, {
     params,
     json: request.data,
