@@ -7,6 +7,7 @@ import { z } from "zod";
 import { DISPLAY_MODE_VALUES } from "../core/display-modes";
 import type { ExecutionContextLike, JsonObject, ToolHandle } from "../core/types";
 import { checkAppName, isWidgetName, WIDGET_NAME_MESSAGES } from "./contract";
+import { installConsoleRedaction, secretValues } from "./log";
 import {
   type Context,
   type RegisteredTool,
@@ -153,6 +154,12 @@ export function createApp(options: AppOptions): App {
     },
 
     fetch(request, env, executionContext) {
+      // Before any routing, so that whatever this request logs is redacted.
+      try {
+        installConsoleRedaction(secretValues(env));
+      } catch {
+        // Logging never changes what the app does.
+      }
       return handleFetch(request, env, executionContext);
     },
   };
