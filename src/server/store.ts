@@ -19,13 +19,18 @@ export type StoreListOptions = StorageListOptions;
 export interface Store {
   /** Returns `undefined` for a missing key. Without a schema this is an unchecked cast. */
   get<T extends JsonValue = JsonValue>(key: string): Promise<T | undefined>;
+  /** Throws `StorageQuotaExceededError` when it would grow the store while storage is full. */
   set(key: string, value: JsonValue): Promise<void>;
   /** Resolves to whether the key existed. */
   delete(key: string): Promise<boolean>;
   list(options?: StoreListOptions): Promise<{ keys: string[]; cursor?: string }>;
 }
 
-/** Thrown by `Store.set` when the write would take the account past its storage quota. */
+/**
+ * Thrown by `Store.set` for a write that grows a store while storage is full: the account's, across
+ * all its apps, or this user's share of it. Reads, deletes and writes that don't grow a store work. A
+ * full account takes new data again a few minutes after its storage is below 90% of the limit.
+ */
 export class StorageQuotaExceededError extends Error {
   override readonly name = STORAGE_QUOTA_ERROR_NAME;
   constructor() {

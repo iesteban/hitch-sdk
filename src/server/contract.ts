@@ -77,8 +77,8 @@ export const STORAGE_MESSAGES = {
 } as const;
 
 /**
- * The `name` of the error the gateway's storage rejects a write with when the account is over its
- * storage quota. An RPC error keeps only `name` and `message`, so the SDK matches on this name.
+ * The `name` of the error the gateway's storage rejects a write with when storage is full, for the
+ * account or for one user. An RPC error keeps only `name` and `message`, so the SDK matches on it.
  */
 export const STORAGE_QUOTA_ERROR_NAME = "StorageQuotaExceededError";
 

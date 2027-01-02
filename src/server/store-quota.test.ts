@@ -143,6 +143,10 @@ describe("the quota error through a tool (docs/sdk-design.md §10)", () => {
     const warned = hitchLines(warn);
     expect(warned).toHaveLength(1);
     expect(String(warned[0]?.[0])).toContain("StorageQuotaExceededError");
+    // abuse T30b (S18, L54): what still works while storage is full, and how it ends.
+    expect(JSON.parse(String(warned[0]?.[0])).fields.hint).toBe(
+      "Storage is full, for the account across its apps or for this user. Only a set that grows a store fails; reads, deletes and other sets work. A full account takes new data again a few minutes after it is below 90% of its limit. To word it differently, catch the error and throw a ToolError.",
+    );
     expect(String(warned[0]?.[0])).toContain("save");
     expect(hitchLines(error)).toHaveLength(0);
   });

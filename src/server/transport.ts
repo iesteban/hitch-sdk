@@ -117,7 +117,7 @@ async function callTool(
         "StorageQuotaExceededError: a store write went over the quota; the model sees the quota message",
         {
           tool: name,
-          hint: "The quota is the account's storage across its apps; deletes always work. Catch the error to answer differently.",
+          hint: "Storage is full, for the account across its apps or for this user. Only a set that grows a store fails; reads, deletes and other sets work. A full account takes new data again a few minutes after it is below 90% of its limit. To word it differently, catch the error and throw a ToolError.",
         },
       );
       return errorResult(error.message);
